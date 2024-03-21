@@ -103,7 +103,6 @@ class OperateConstant {
                         if (checkbox.length > 0) {
                             // 如果checkbox已经出现，断开 MutationObserver 并执行相应操作
                             observer.disconnect();
-                            // alert("checkbox加载完毕");
                             clickButtonIfAmountEnough()
                             return; // 结束函数
                         }
@@ -124,7 +123,6 @@ class OperateConstant {
                 let amountString = $('.SummaryItem--large .SummaryItem-value').text();
                 var cleanedString = amountString.replace(/¥|,/g, ''); // 删除字符串中的"¥"符号和逗号
                 var amount = parseFloat(cleanedString);
-                // alert("amount:" + amountString);
                 data = {
                     amount: amount
                 }
@@ -138,28 +136,23 @@ class OperateConstant {
                     $('button:submit').trigger("click");
 
                     // 创建一个 MutationObserver 实例
+                    let dialogLoaded = false
                     var observer = new MutationObserver(function (mutationsList, observer) {
                         // 检查每个观察到的 DOM 变化
                         for (var mutation of mutationsList) {
-                            if (mutation.type === 'childList' && mutation.addedNodes.length > 0) {
+                            if (mutation.type === 'attributes' && mutation.attributeName === 'class') {
                                 // 检查是否添加了 .adyen-checkout__payment-method__details__content 元素
-                                var paymentButton = $('.adyen-checkout__payment-method__details__content button');
-                                if (paymentButton.length > 0) {
+                                var alipaySpan = $('span.adyen-checkout__payment-method__name:contains("AliPay")');
+                                if (alipaySpan.length > 0 && !dialogLoaded) {
                                     // 如果支付按钮已经出现，断开 MutationObserver 并执行相应操作
+                                    alipaySpan.trigger("click");
                                     observer.disconnect();
-                                    console.log("弹窗加载完毕");
-                                    paymentButton.trigger("click");
-                                    return; // 结束函数
+
+                                    // 添加监听器 监听支付button的出现
+                                    observerPaymentButton()
+                                    return
                                 }
-                            } else if (mutation.type === 'attributes' && mutation.attributeName === 'class') {
-                                // 检查是否出现了错误状态
-                                var errorStatus = $('.adyen-checkout__status--error');
-                                if (errorStatus.length > 0) {
-                                    // 如果出现错误状态,关闭弹窗,重新触发提交操作
-                                    $('.ButtonTransition Cross').trigger('click')
-                                    clickSubmitButtonAndWait();
-                                    return; // 结束函数
-                                }
+
                             }
                         }
                     });
@@ -172,6 +165,33 @@ class OperateConstant {
                         attributeFilter: ['class']
                     });
                 }
+            }
+
+            function observerPaymentButton(){
+                var observer = new MutationObserver(function (mutationsList, observer) {
+                    // 检查每个观察到的 DOM 变化
+                    for (var mutation of mutationsList) {
+                        if (mutation.type === 'attributes' && mutation.attributeName === 'class') {
+                            // 检查是否添加了 .adyen-checkout__payment-method__details__content 元素
+                            var paymentButton = $('span.adyen-checkout__button__text:contains("继续至 AliPay")')
+                            if (paymentButton.length > 0) {
+                                // 如果支付按钮已经出现，断开 MutationObserver 并执行相应操作
+                                paymentButton.trigger("click");
+
+                                observer.disconnect();
+                                return
+                            }
+
+                        }
+                    }
+                });
+
+                observer.observe(document.body, {
+                    childList: true,
+                    subtree: true,
+                    attributes: true,
+                    attributeFilter: ['class']
+                });
             }
 
             return data;

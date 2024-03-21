@@ -63,6 +63,9 @@ class BackgroundService {
     listenSocketEvent() {
         this.socketInstance.onmessage = (event) => {
             const msg = JSON.parse(event.data);
+            if (msg.message === 'pong') {
+                alert(event.data)
+            }
             // alert("Message received:" + event.data)
             this.sendMessageToContentScript(msg, BackgroundService.emitMessageToSocketService);
         };
@@ -106,6 +109,6 @@ chrome.tabs.onUpdated.addListener(function (tabId, changeInfo, tab) {
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     // 可以在这里处理收到的消息，比如向 WebSocket 服务器发送消息
     // 如果需要的话，可以调用 sendResponse() 来回复消息给发送方
-    BackgroundService.emitMessageToSocketService(backgroundService.socketInstance,message)
+    BackgroundService.emitMessageToSocketService(backgroundService.socketInstance, message)
 });
 
