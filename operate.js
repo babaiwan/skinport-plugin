@@ -75,16 +75,15 @@ class OperateConstant {
 
     static refreshPage() {
         let data = 'refreshPage'
-        window.location.href = window.location.href;
+        window.refresh();
         return data
     }
 
     static handleCreateOrder() {
         try {
-            // alert('received createOrder')
             let data = {};
 
-// 创建一个观察器实例并传入回调函数
+            // 创建一个观察器实例并传入回调函数
             const observer = new MutationObserver(function (mutationsList, observer) {
                 for (var mutation of mutationsList) {
                     if (mutation.type === 'childList' && mutation.addedNodes.length > 0) {
@@ -101,14 +100,13 @@ class OperateConstant {
                 }
             });
 
-// 以上述配置开始观察目标节点
+            // 以上述配置开始观察目标节点
             observer.observe(document.body, {
                 childList: true,
                 subtree: true,
                 attributes: true,
                 attributeFilter: ['class']
             });
-
 
             // 点击按钮的函数
             function clickButtonIfAmountEnough() {
@@ -123,49 +121,46 @@ class OperateConstant {
                 if (amount >= 16) {
                     // 1.点击checkbox
                     $('input:checkbox').trigger("click");
+
                     // 2.点击提交表单 等待加载信息 最后支付
-                    clickSubmitButtonAndWait()
-                }
-            }
+                    // 2 点击submitButton
+                    $('button:submit').trigger("click");
 
-            function clickSubmitButtonAndWait() {
-                // 2 点击submitButton
-                $('button:submit').trigger("click");
-
-                // 创建一个 MutationObserver 实例
-                var observer = new MutationObserver(function (mutationsList, observer) {
-                    // 检查每个观察到的 DOM 变化
-                    for (var mutation of mutationsList) {
-                        if (mutation.type === 'childList' && mutation.addedNodes.length > 0) {
-                            // 检查是否添加了 .adyen-checkout__payment-method__details__content 元素
-                            var paymentButton = $('.adyen-checkout__payment-method__details__content button');
-                            if (paymentButton.length > 0) {
-                                // 如果支付按钮已经出现，断开 MutationObserver 并执行相应操作
-                                observer.disconnect();
-                                console.log("弹窗加载完毕");
-                                paymentButton.trigger("click");
-                                return; // 结束函数
-                            }
-                        } else if (mutation.type === 'attributes' && mutation.attributeName === 'class') {
-                            // 检查是否出现了错误状态
-                            var errorStatus = $('.adyen-checkout__status--error');
-                            if (errorStatus.length > 0) {
-                                // 如果出现错误状态,关闭弹窗,重新触发提交操作
-                                $('.ButtonTransition Cross').trigger('click')
-                                clickSubmitButtonAndWait();
-                                return; // 结束函数
+                    // 创建一个 MutationObserver 实例
+                    var observer = new MutationObserver(function (mutationsList, observer) {
+                        // 检查每个观察到的 DOM 变化
+                        for (var mutation of mutationsList) {
+                            if (mutation.type === 'childList' && mutation.addedNodes.length > 0) {
+                                // 检查是否添加了 .adyen-checkout__payment-method__details__content 元素
+                                var paymentButton = $('.adyen-checkout__payment-method__details__content button');
+                                if (paymentButton.length > 0) {
+                                    // 如果支付按钮已经出现，断开 MutationObserver 并执行相应操作
+                                    observer.disconnect();
+                                    console.log("弹窗加载完毕");
+                                    paymentButton.trigger("click");
+                                    return; // 结束函数
+                                }
+                            } else if (mutation.type === 'attributes' && mutation.attributeName === 'class') {
+                                // 检查是否出现了错误状态
+                                var errorStatus = $('.adyen-checkout__status--error');
+                                if (errorStatus.length > 0) {
+                                    // 如果出现错误状态,关闭弹窗,重新触发提交操作
+                                    $('.ButtonTransition Cross').trigger('click')
+                                    clickSubmitButtonAndWait();
+                                    return; // 结束函数
+                                }
                             }
                         }
-                    }
-                });
+                    });
 
-                // 开始观察目标节点的子节点添加和属性变化
-                observer.observe(document.body, {
-                    childList: true,
-                    subtree: true,
-                    attributes: true,
-                    attributeFilter: ['class']
-                });
+                    // 开始观察目标节点的子节点添加和属性变化
+                    observer.observe(document.body, {
+                        childList: true,
+                        subtree: true,
+                        attributes: true,
+                        attributeFilter: ['class']
+                    });
+                }
             }
 
             return data;

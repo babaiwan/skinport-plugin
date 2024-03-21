@@ -7,7 +7,6 @@ class BackgroundService {
     }
 
     init() {
-        console.log('background.js');
         this.connectSocket();
         this.listenSocketEvent();
     }
@@ -18,26 +17,34 @@ class BackgroundService {
         }
 
         this.socketInstance = new WebSocket(this.socketURL);
-        console.log("WebSocket建立连接");
 
         this.socketInstance.onerror = (error) => {
-            console.log('Socket error:', error);
             this.socketRetry++;
             if (this.socketRetryMax < this.socketRetry) {
                 this.socketInstance.close();
                 alert(`已尝试连接${this.socketRetryMax}次，无法连接到socket服务，请排查服务是否可用`);
+            } else {
+                // Retry connecting
+                setTimeout(() => {
+                    this.connectSocket();
+                }, 3000); // Retry after 3 seconds
             }
         };
 
         // 当连接建立时执行的操作
         this.socketInstance.onopen = function (event) {
-            console.log("WebSocket 连接已建立");
-        };
+            alert("WebSocket 连接已建立");
+            this.socketRetry = 0; // Reset retry count upon successful connection
+        }.bind(this);
 
-// 当连接关闭时执行的操作
+        // 当连接关闭时执行的操作
         this.socketInstance.onclose = function (event) {
-            console.log("WebSocket 连接已关闭");
-        };
+            alert("WebSocket 连接已关闭,10秒后尝试重连,已尝试:"+this.socketRetry+"次");
+            // Retry connecting
+            setTimeout(() => {
+                this.connectSocket();
+            }, 10000); // Retry after 3 seconds
+        }.bind(this);
     }
 
     static emitMessageToSocketService(socketInstance, params = {}) {
@@ -49,6 +56,7 @@ class BackgroundService {
     listenSocketEvent() {
         this.socketInstance.onmessage = (event) => {
             const msg = JSON.parse(event.data);
+            alert("Message received:" + event.data)
             this.sendMessageToContentScript(msg, BackgroundService.emitMessageToSocketService);
         };
     }
@@ -61,7 +69,7 @@ class BackgroundService {
                 if (result && result[0] === 'complete') {
                     chrome.tabs.sendMessage(tabId, message, (response) => {
                         console.log(response)
-                        if (callback) callback(this.socketInstance, response);
+                        // if (callback) callback(this.socketInstance, response);   // 发送消息回server
                     });
                 } else {
                     console.log('Tab is not ready yet.');
@@ -71,6 +79,9 @@ class BackgroundService {
     }
 }
 
+const backgroundService = new BackgroundService();
+backgroundService.init();
+
 // 监听标签页更新事件
 chrome.tabs.onUpdated.addListener(function (tabId, changeInfo, tab) {
     // 检查标签页是否已经加载完成
@@ -79,17 +90,8 @@ chrome.tabs.onUpdated.addListener(function (tabId, changeInfo, tab) {
         if (changeInfo.status !== undefined && changeInfo.status === 'complete') {
             // 发送消息给标签页
             chrome.tabs.sendMessage(tabId, {"event": "createOrder"}, (response) => {
-                // 处理消息发送后的回调函数
-                if (chrome.runtime.lastError) {
-                    alert(chrome.runtime.lastError.message); // 打印错误信息
-                }
             });
         }
     }
 });
-
-
-
-const app = new BackgroundService();
-app.init();
 
