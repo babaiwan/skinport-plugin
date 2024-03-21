@@ -75,7 +75,18 @@ class OperateConstant {
 
     static refreshPage() {
         let data = 'refreshPage'
-        window.refresh();
+        pageRefresh();
+
+        function pageRefresh() {
+            var url = window.location.href;
+            var i = url.lastIndexOf("#");
+            if (i > -1 && url.length == i + 1) {
+                window.location.replace(url.substr(0, i)); //去掉#，这样浏览器才会刷新页面
+            } else {
+                window.location.replace(url);
+            }
+        }
+
         return data
     }
 

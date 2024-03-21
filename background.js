@@ -63,7 +63,7 @@ class BackgroundService {
     listenSocketEvent() {
         this.socketInstance.onmessage = (event) => {
             const msg = JSON.parse(event.data);
-            alert("Message received:" + event.data)
+            // alert("Message received:" + event.data)
             this.sendMessageToContentScript(msg, BackgroundService.emitMessageToSocketService);
         };
     }
