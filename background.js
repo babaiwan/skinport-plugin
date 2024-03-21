@@ -39,7 +39,7 @@ class BackgroundService {
 
         // 当连接关闭时执行的操作
         this.socketInstance.onclose = function (event) {
-            alert("WebSocket 连接已关闭,10秒后尝试重连,已尝试:"+this.socketRetry+"次");
+            alert("WebSocket 连接已关闭,10秒后尝试重连,已尝试:" + this.socketRetry + "次");
             // Retry connecting
             setTimeout(() => {
                 this.connectSocket();
@@ -49,7 +49,14 @@ class BackgroundService {
 
     static emitMessageToSocketService(socketInstance, params = {}) {
         if (socketInstance && socketInstance.readyState === WebSocket.OPEN) {
-            socketInstance.send(JSON.stringify(params));
+            // 检查参数类型
+            if (typeof params === 'string') {
+                // 如果参数是字符类型，直接发送
+                socketInstance.send(params);
+            } else {
+                // 如果参数不是字符类型，进行JSON序列化后发送
+                socketInstance.send(JSON.stringify(params));
+            }
         }
     }
 
@@ -93,5 +100,12 @@ chrome.tabs.onUpdated.addListener(function (tabId, changeInfo, tab) {
             });
         }
     }
+});
+
+// Background Script 监听其他js发送过来的消息
+chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
+    // 可以在这里处理收到的消息，比如向 WebSocket 服务器发送消息
+    // 如果需要的话，可以调用 sendResponse() 来回复消息给发送方
+    BackgroundService.emitMessageToSocketService(backgroundService.socketInstance,message)
 });
 
