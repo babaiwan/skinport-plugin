@@ -1,5 +1,5 @@
 // content-script.js
-alert('content-script js loaded')
+// alert('content-script js loaded')
 chrome.runtime.onMessage.addListener(function (request, sender, sendResponse) {
     const operateRes =  OperateConstant.operateByEventType(request.event, request)
     const res = {
