@@ -27,7 +27,7 @@ class BackgroundService {
                 // Retry connecting
                 setTimeout(() => {
                     this.connectSocket();
-                }, 3000); // Retry after 3 seconds
+                }, 10 * 1000); // Retry after 3 seconds
             }
         };
 
@@ -39,11 +39,16 @@ class BackgroundService {
 
         // 当连接关闭时执行的操作
         this.socketInstance.onclose = function (event) {
-            alert("WebSocket 连接已关闭,10秒后尝试重连,已尝试:" + this.socketRetry + "次");
             // Retry connecting
-            setTimeout(() => {
-                this.connectSocket();
-            }, 10000); // Retry after 3 seconds
+            if (this.socketRetryMax < this.socketRetry) {
+                alert("WebSocket 连接已关闭,10秒后尝试重连,已尝试:" + this.socketRetry + "次");
+            } else {
+                // Retry connecting
+                this.socketRetry++;
+                setTimeout(() => {
+                    this.connectSocket();
+                }, 10 * 1000); // Retry after 3 seconds
+            }
         }.bind(this);
     }
 
