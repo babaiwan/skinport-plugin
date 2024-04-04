@@ -1,7 +1,7 @@
 // content-script.js
 // alert('content-script js loaded')
 chrome.runtime.onMessage.addListener(function (request, sender, sendResponse) {
-    const operateRes =  OperateConstant.operateByEventType(request.event, request)
+    const operateRes = OperateConstant.operateByEventType(request.event, request)
     const res = {
         code: 0,
         data: operateRes,
@@ -139,65 +139,46 @@ class OperateConstant {
                     $('button:submit').trigger("click");
 
                     // 创建一个 MutationObserver 实例
-                    let dialogLoaded = false
-                    var observer = new MutationObserver(function (mutationsList, observer) {
-                        // 检查每个观察到的 DOM 变化
-                        for (var mutation of mutationsList) {
-                            if (mutation.type === 'attributes' && mutation.attributeName === 'class') {
-                                // 检查是否添加了 .adyen-checkout__payment-method__details__content 元素
-                                var alipaySpan = $('span.adyen-checkout__payment-method__name:contains("AliPay")');
-                                if (alipaySpan.length > 0 && !dialogLoaded) {
-                                    // 如果支付按钮已经出现，断开 MutationObserver 并执行相应操作
-                                    alipaySpan.trigger("click");
-                                    observer.disconnect();
+                    new Promise(resolve => {
+                        var observer = new MutationObserver(function (mutationsList, observer) {
+                            for (var mutation of mutationsList) {
+                                if (mutation.type === 'attributes' && mutation.attributeName === 'class') {
+                                    // 检查是否添加了 .adyen-checkout__payment-method__details__content 元素
+                                    var alipaySpan = $('span.adyen-checkout__payment-method__name:contains("AliPay")');
+                                    var paymentButton = $('span.adyen-checkout__button__text:contains("继续至 AliPay")')
 
-                                    // 添加监听器 监听支付button的出现
-                                    observerPaymentButton()
-                                    return
+                                    if (alipaySpan.length > 0) {
+                                        alipaySpan.trigger("click");
+                                    }
+
+                                    if (paymentButton.length > 0) {
+                                        observer.disconnect();
+                                        resolve(paymentButton)
+                                        return
+                                    }
+
                                 }
-
                             }
-                        }
-                    });
+                        });
 
-                    // 开始观察目标节点的子节点添加和属性变化
-                    observer.observe(document.body, {
-                        childList: true,
-                        subtree: true,
-                        attributes: true,
-                        attributeFilter: ['class']
-                    });
+                        // 开始观察目标节点的子节点添加和属性变化
+                        observer.observe(document.body, {
+                            childList: true,
+                            subtree: true,
+                            attributes: true,
+                            attributeFilter: ['class']
+                        });
+                    }).then(paymentButton => {
+                        // 必须等待
+                        // https://challenges.cloudflare.com/turnstile/v0/b/bcc5fb0a8815/api.js?render=explicit&onload=onloadTurnstileCallback 这个接口返回之后才能点击提交
+                        // 最好disable network的cache
+                        setTimeout(_ => {
+                            paymentButton.trigger("click");
+                        }, 200)
+                    })
+
                 }
             }
-
-            function observerPaymentButton(){
-                var observer = new MutationObserver(function (mutationsList, observer) {
-                    // 检查每个观察到的 DOM 变化
-                    for (var mutation of mutationsList) {
-                        if (mutation.type === 'attributes' && mutation.attributeName === 'class') {
-                            // 检查是否添加了 .adyen-checkout__payment-method__details__content 元素
-                            var paymentButton = $('span.adyen-checkout__button__text:contains("继续至 AliPay")')
-                            if (paymentButton.length > 0) {
-                                // 如果支付按钮已经出现，断开 MutationObserver 并执行相应操作
-                                paymentButton.trigger("click");
-
-                                observer.disconnect();
-                                return
-                            }
-
-                        }
-                    }
-                });
-
-                observer.observe(document.body, {
-                    childList: true,
-                    subtree: true,
-                    attributes: true,
-                    attributeFilter: ['class']
-                });
-            }
-
-            return data;
         } catch (e) {
             console.log(e.message)
         }
