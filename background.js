@@ -1,6 +1,6 @@
 class BackgroundService {
     constructor() {
-        this.socketURL = 'ws://1.94.107.116:8081/hangKnife/websocket';
+        this.socketURL = 'ws://43.132.121.184:8081/hangKnife/websocket';
         this.socketInstance = null;
         this.socketRetryMax = 5;
         this.socketRetry = 0;
