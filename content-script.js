@@ -1,14 +1,19 @@
 // content-script.js
-// alert('content-script js loaded')
-chrome.runtime.onMessage.addListener(function (request, sender, sendResponse) {
-    console.log(request);
-    const operateRes = OperateConstant.operateByEventType(request.event, request)
-    const res = {
-        code: 0,
-        data: operateRes,
-        message: '操作成功'
+console.log('content-script js loaded')
+chrome.runtime.onMessage.addListener(function (message, sender, sendResponse) {
+    console.log(message);
+    // 根据request查询当前页面是否包含那个元素
+    if (message.action && message.action === 'listed') {
+        // 1. 添加到购物车
+        // message.arr.forEach(sale => {
+        //     if (true) {  // 满足某种条件
+        //         const itemUrl = `/zh/item/${sale.url}/${sale.saleId}`;
+        //         addItemToCart(itemUrl);
+        //     }
+        // });
+        // 2.跳转至购物车,进行结账
+        viewCart()
     }
-    sendResponse(res)
 });
 
 
@@ -184,5 +189,66 @@ class OperateConstant {
             console.log(e.message)
         }
 
+    }
+}
+
+function addItemToCart(itemUrl) {
+    // Find all items in the catalog
+    const items = document.querySelectorAll('.CatalogPage-item.CatalogPage-item--grid');
+
+    // Iterate over the items to find the one with the matching URL
+    items.forEach(item => {
+        const link = item.querySelector('.ItemPreview-link');
+        if (link && link.getAttribute('href') === itemUrl) {
+            const addButton = item.querySelector('.ItemPreview-mainAction');
+            if (addButton) {
+                // Click the "添加到购物车" button
+                addButton.click();
+                console.log(`Item ${itemUrl} added to cart.`);
+            } else {
+                console.log(`"添加到购物车" button not found for ${itemUrl}.`);
+            }
+        }
+    });
+}
+
+function viewCart() {
+    // Click the cart button to show the dropdown
+    const cartDropdown = document.querySelector('.CartDropdown');
+    const cartButton = document.querySelector('.HeaderContainer-cart .CartButton-button');
+    if (cartButton && !cartDropdown) {
+        cartButton.click();
+        console.log('Cart button clicked.');
+
+        // Use MutationObserver to detect when the cart dropdown appears
+        const observer = new MutationObserver(mutations => {
+            mutations.forEach(mutation => {
+                if (mutation.addedNodes && mutation.addedNodes.length > 0) {
+                    const cartDropdown = document.querySelector('.CartDropdown');
+                    if (cartDropdown) {
+                        const viewCartButton = cartDropdown.querySelector('.SubmitButton.CartDropdown-checkout');
+                        if (viewCartButton) {
+                            viewCartButton.trigger("click")
+                            console.log('查看购物车 button clicked.');
+                            observer.disconnect(); // Stop observing once clicked
+                        } else {
+                            console.log('查看购物车 button not found inside CartDropdown.');
+                        }
+                    } else {
+                        console.log('Cart dropdown not found.');
+                    }
+                }
+            });
+        });
+
+        // Observe changes in the CartDropdown
+        const cartDropdown = document.querySelector('.CartDropdown-wrapper');
+        if (cartDropdown) {
+            observer.observe(cartDropdown, { childList: true, subtree: true });
+        } else {
+            console.log('Cart dropdown not found.');
+        }
+    } else {
+        console.log('Cart Drop down already exist');
     }
 }

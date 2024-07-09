@@ -63,9 +63,9 @@ function connectWebSocket() {
                             const sales = events.sales;
 
                             // 将消息发送给 content-script.js(最好后期发给skinport的tab)
-                            chrome.tabs.query({active:true}, function(tabs) {
+                            chrome.tabs.query({}, function(tabs) {
                                 if (tabs.length > 0) {
-                                    chrome.tabs.sendMessage(tabs[0].id, {message:sales});
+                                    chrome.tabs.sendMessage(tabs[0].id, {arr:sales,action:'listed'});
                                 } else {
                                     console.log("没有找到当前激活的标签页。");
                                 }
