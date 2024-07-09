@@ -1,19 +1,17 @@
 {
-  "manifest_version": 2,
+  "manifest_version": 3,
   "name": "Skinport-plugin",
   "version": "1.0.0",
   "description": "Skinport-plugin",
-  "author": "babaiwan",
-  "icons": {
-    "48": "icon.png",
-    "128": "icon.png"
-  },
-  "browser_action": {
-    "default_icon": "icon.png",
-    "default_popup": "popup.html"
+  "action": {
+    "default_popup": "popup.html",
+    "default_icon": {
+      "48": "icon.png",
+      "128": "icon.png"
+    }
   },
   "background": {
-    "page": "background.html"
+    "service_worker": "background.js"
   },
   "content_scripts": [
     {
@@ -30,11 +28,9 @@
   "permissions": [
     "contextMenus",
     "tabs",
+    "activeTab",
     "notifications",
-    "webRequest",
-    "webRequestBlocking",
-    "storage",
-    "http://*/*",
-    "https://*/*"
+    "scripting",
+    "storage"
   ]
 }

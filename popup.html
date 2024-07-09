@@ -1,40 +1,12 @@
-<!-- popup.html -->
 <!DOCTYPE html>
-<html lang="en">
+<html>
 <head>
-    <meta charset="UTF-8">
-    <meta http-equiv="X-UA-Compatible" content="IE=edge">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>SocketController Popup</title>
+    <title>WebSocket Connector</title>
+    <script src="popup.js"></script>
 </head>
-<style>
-    .ui-button {
-        position: relative;
-        display: inline-block;
-        line-height: 1;
-        cursor: pointer;
-        background: #fff;
-        font-family: inherit;
-        border: 1px solid #CFD8DC;
-        color: #212121;
-        text-align: center;
-        box-sizing: border-box;
-        outline: 0;
-        margin: 0;
-        transition: all .4s cubic-bezier(.4,0,.2,1);
-        -ms-user-select: none;
-        user-select: none;
-        font-size: 14px;
-        border-radius: 3px;
-        height: 32px;
-    }
-</style>
-
 <body>
-<div style="min-width: 200px">
-    <button class="ui-button" id="pingButton">Send Ping</button>
-    <script src="./popup.js"></script>
-</div>
-
+<h1>WebSocket Connector</h1>
+<p id="status">Status: Disconnected</p>
+<button id="connectButton">Connect</button>
 </body>
 </html>
