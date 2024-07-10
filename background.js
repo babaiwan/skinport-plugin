@@ -1,37 +1,17 @@
 let socket;
+let buffOrder;
 
 function connectWebSocket() {
     if (!socket || socket.readyState !== WebSocket.OPEN) {
         socket = new WebSocket('wss://skinport.com/socket.io/?EIO=4&transport=websocket');
         socket.onopen = () => {
-            // 可以在这里添加重连逻辑
-            chrome.tabs.query({active:true}, function(tabs) {
-                if (tabs.length > 0) {
-                    chrome.tabs.sendMessage(tabs[0].id, { message: 'Connected to WebSocket' });
-                } else {
-                    console.log("没有找到当前激活的标签页。");
-                }
-            });
+            sendMessageToContentScript({message: 'Connected to WebSocket'})
         };
         socket.onclose = () => {
-            // 可以在这里添加重连逻辑
-            chrome.tabs.query({active:true}, function(tabs) {
-                if (tabs.length > 0) {
-                    chrome.tabs.sendMessage(tabs[0].id, { message: 'WebSocket connection closed' });
-                } else {
-                    console.log("没有找到当前激活的标签页。");
-                }
-            });
+            sendMessageToContentScript({message: 'WebSocket connection closed'})
         };
         socket.onerror = (error) => {
-            // 可以在这里添加错误处理逻辑
-            chrome.tabs.query({active:true}, function(tabs) {
-                if (tabs.length > 0) {
-                    chrome.tabs.sendMessage(tabs[0].id, { message: 'WebSocket error:', error });
-                } else {
-                    console.log("没有找到当前激活的标签页。");
-                }
-            });
+            sendMessageToContentScript({message: 'WebSocket error:', error})
         };
         socket.onmessage = (event) => {
             const receivedMessage = event.data;
@@ -63,13 +43,7 @@ function connectWebSocket() {
                             const sales = events.sales;
 
                             // 将消息发送给 content-script.js(最好后期发给skinport的tab)
-                            chrome.tabs.query({}, function(tabs) {
-                                if (tabs.length > 0) {
-                                    chrome.tabs.sendMessage(tabs[0].id, {arr:sales,action:'listed'});
-                                } else {
-                                    console.log("没有找到当前激活的标签页。");
-                                }
-                            });
+                            sendMessageToContentScript({arr: sales, action: 'listed'})
 
                             // 处理饰品信息
                             // 这里可以调用处理函数来处理销售信息
@@ -86,5 +60,31 @@ function connectWebSocket() {
     }
 }
 
+function initBuffOrderData() {
+    const apiUrl = 'http://1.94.107.116:8081/hangKnife/base/buff/orderPrice';
+
+    fetch(apiUrl)
+        .then(response => {
+            if (!response.ok) {
+                throw new Error('Network response was not ok');
+            }
+            return response.json(); // 返回一个Promise
+        })
+        .then(data => {
+            buffOrder = data
+        })
+        .catch(error => {
+            console.error('Fetch error:', error);
+        });
+}
+
+// 发送数据给content-script.js
+function sendMessageToContentScript(message) {
+    chrome.tabs.query({}, function (tabs) {
+        chrome.tabs.sendMessage(tabs[0].id, message);
+    });
+}
+
 // 在扩展启动时连接 WebSocket
 connectWebSocket();
+initBuffOrderData();

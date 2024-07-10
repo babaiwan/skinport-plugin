@@ -1,18 +1,25 @@
 // content-script.js
 console.log('content-script js loaded')
+
+
 chrome.runtime.onMessage.addListener(function (message, sender, sendResponse) {
     console.log(message);
     // 根据request查询当前页面是否包含那个元素
-    if (message.action && message.action === 'listed') {
-        // 1. 添加到购物车
-        // message.arr.forEach(sale => {
-        //     if (true) {  // 满足某种条件
-        //         const itemUrl = `/zh/item/${sale.url}/${sale.saleId}`;
-        //         addItemToCart(itemUrl);
-        //     }
-        // });
-        // 2.跳转至购物车,进行结账
-        viewCart()
+    if (message.action) {
+        switch (message.action){
+            case "listed":
+                // 1. 添加到购物车
+                // message.arr.forEach(sale => {
+                //     if (true) {  // 满足某种条件
+                //         const itemUrl = `/zh/item/${sale.url}/${sale.saleId}`;
+                //         addItemToCart(itemUrl);
+                //     }
+                // });
+                // 2.跳转至购物车,进行结账
+                // viewCart()
+                break;
+        }
+
     }
 });
 
