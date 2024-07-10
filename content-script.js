@@ -141,24 +141,31 @@ class OperateConstant {
                     // 创建一个 MutationObserver 实例
                     new Promise(resolve => {
                         var observer = new MutationObserver(function (mutationsList, observer) {
-                            for (var mutation of mutationsList) {
-                                if (mutation.type === 'attributes' && mutation.attributeName === 'class') {
-                                    // 检查是否添加了 .adyen-checkout__payment-method__details__content 元素
-                                    var alipaySpan = $('span.adyen-checkout__payment-method__name:contains("AliPay")');
-                                    var paymentButton = $('span.adyen-checkout__button__text:contains("继续至 AliPay")')
+                            mutationsList.forEach(function(mutation) {
+                                if (mutation.type === 'childList' && mutation.addedNodes.length > 0) {
+                                    mutation.addedNodes.forEach(function(node) {
+                                        // 在这里检查你想要的两个元素是否被添加
+                                        var alipaySpan = $(node).find('span.adyen-checkout__payment-method__name:contains("AliPay")');
+                                        var paymentButton = $(node).find('span.adyen-checkout__button__text:contains("继续至 AliPay")');
 
-                                    if (alipaySpan.length > 0) {
-                                        alipaySpan.trigger("click");
-                                    }
+                                        if (alipaySpan.length > 0) {
+                                            // 找到 alipaySpan 元素
+                                            console.log('找到 alipaySpan 元素:', alipaySpan);
+                                            // 可以在这里执行你的逻辑
+                                            alipaySpan.trigger("click");
+                                        }
 
-                                    if (paymentButton.length > 0) {
-                                        observer.disconnect();
-                                        resolve(paymentButton)
-                                        return
-                                    }
-
+                                        if (paymentButton.length > 0) {
+                                            // 找到 paymentButton 元素
+                                            console.log('找到 paymentButton 元素:', paymentButton);
+                                            // 可以在这里执行你的逻辑
+                                            observer.disconnect();
+                                            resolve(paymentButton)
+                                            return
+                                        }
+                                    });
                                 }
-                            }
+                            });
                         });
 
                         // 开始观察目标节点的子节点添加和属性变化
@@ -169,12 +176,30 @@ class OperateConstant {
                             attributeFilter: ['class']
                         });
                     }).then(paymentButton => {
-                        // 必须等待
-                        // https://challenges.cloudflare.com/turnstile/v0/b/bcc5fb0a8815/api.js?render=explicit&onload=onloadTurnstileCallback 这个接口返回之后才能点击提交
-                        // 最好disable network的cache
-                        setTimeout(_ => {
-                            paymentButton.trigger("click");
-                        }, 200)
+                        const targetDiv =$('#cf-turnstile')[0]
+                        if (targetDiv) {
+                            const observer = new MutationObserver((mutationsList, observer) => {
+                                for (let mutation of mutationsList) {
+                                    if (mutation.type === 'childList') {
+                                        const wrapperElement = $('.cf-turnstile-wrapper');
+                                        if (wrapperElement) {
+                                            console.log('cf-turnstile-wrapper exists, triggering event');
+
+                                            // Perform actions or trigger events here
+                                            paymentButton.trigger("click");
+
+                                            // Stop observing further changes
+                                            observer.disconnect();
+                                        }
+                                    }
+                                }
+                            });
+
+                            const config = { childList: true };
+                            observer.observe(targetDiv, config);
+                        } else {
+                            console.error('targetDiv is not a valid DOM node.');
+                        }
                     })
 
                 }
