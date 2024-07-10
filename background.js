@@ -1,5 +1,7 @@
 let socket;
 let buffOrder;
+let reconnectInterval = 120 * 1000; // 重连间隔时间，单位毫秒
+let maxReconnectAttempts = 10; // 最大重连次数
 
 function connectWebSocket() {
     if (!socket || socket.readyState !== WebSocket.OPEN) {
@@ -83,6 +85,18 @@ function sendMessageToContentScript(message) {
     chrome.tabs.query({}, function (tabs) {
         chrome.tabs.sendMessage(tabs[0].id, message);
     });
+}
+
+function reconnect() {
+    if (maxReconnectAttempts > 0) {
+        setTimeout(() => {
+            maxReconnectAttempts--;
+            sendMessageToContentScript({message: `Attempting to reconnect. Attempts left: ${maxReconnectAttempts}`});
+            connectWebSocket();
+        }, reconnectInterval);
+    } else {
+        sendMessageToContentScript({message: 'Max reconnect attempts reached. Please refresh the page.'});
+    }
 }
 
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
