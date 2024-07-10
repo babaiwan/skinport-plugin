@@ -1,12 +1,12 @@
 // content-script.js
 console.log('content-script js loaded')
 
-
+let buffOrder = {};
 chrome.runtime.onMessage.addListener(function (message, sender, sendResponse) {
     console.log(message);
     // 根据request查询当前页面是否包含那个元素
     if (message.action) {
-        switch (message.action){
+        switch (message.action) {
             case "listed":
                 // 1. 添加到购物车
                 // message.arr.forEach(sale => {
@@ -22,6 +22,17 @@ chrome.runtime.onMessage.addListener(function (message, sender, sendResponse) {
 
     }
 });
+
+setTimeout(_ => {
+    chrome.runtime.sendMessage({action: 'getBuffOrder'}, response => {
+        if (response) {
+            console.log('Received data from background.js:');
+            buffOrder = response.data
+        } else {
+            console.error('Failed to receive data from background.js');
+        }
+    });
+}, 10 * 1000)
 
 
 const operateTypeMap = {
@@ -251,7 +262,7 @@ function viewCart() {
         // Observe changes in the CartDropdown
         const cartDropdown = document.querySelector('.CartDropdown-wrapper');
         if (cartDropdown) {
-            observer.observe(cartDropdown, { childList: true, subtree: true });
+            observer.observe(cartDropdown, {childList: true, subtree: true});
         } else {
             console.log('Cart dropdown not found.');
         }

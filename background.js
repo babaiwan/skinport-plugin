@@ -85,6 +85,14 @@ function sendMessageToContentScript(message) {
     });
 }
 
+chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
+    switch (message.action) {
+        case "getBuffOrder":
+            sendResponse(buffOrder);
+            break;
+    }
+});
+
 // 在扩展启动时连接 WebSocket
 connectWebSocket();
 initBuffOrderData();
