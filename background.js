@@ -111,5 +111,5 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
 });
 
 // 在扩展启动时连接 WebSocket
-connectWebSocket();
+// connectWebSocket();
 // initBuffOrderData();
