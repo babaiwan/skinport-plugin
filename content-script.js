@@ -156,4 +156,7 @@ function clickButtonIfAmountEnough() {
     }
 }
 
-addObserver()
+$(document).ready(function () {
+    // 当文档加载完成后执行
+    addObserver()
+});
