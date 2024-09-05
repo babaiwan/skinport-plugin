@@ -10,20 +10,13 @@ chrome.runtime.onMessage.addListener(function (message, sender, sendResponse) {
             case "listed":
                 // 1. 添加到购物车
                 let cartPrice = 0;
-                if (buffOrder !== null){
-                    message.arr.forEach(sale => {
-                        let buffOrderPrice = buffOrder[sale.marketHashName]
-                        console.log(sale.marketHashName+" Buff求购价: "+buffOrderPrice + " 当前售价: "+ sale.salePrice / 100)
+                message.arr.forEach(sale => {
+                    cartPrice += addItemToCart(sale);
+                });
 
-                        const itemUrl = `/zh/item/${sale.url}/${sale.saleId}`;
-                        addItemToCart(itemUrl);
-                        cartPrice += (sale.salePrice/100)
-                    });
-                }
-
-                // 2.跳转至购物车,进行结账
+                // 2.刷新页面,自动结账
                 if (cartPrice >= 16){
-                    window.location
+                    window.location.replace('https://skinport.com/zh/cart');
                 }
                 break;
         }
@@ -31,20 +24,24 @@ chrome.runtime.onMessage.addListener(function (message, sender, sendResponse) {
     }
 });
 
-function addItemToCart(){
+function addItemToCart(sale){
+    console.log('发送fetch请求,添加至购物车')
+    console.log(sale)
 
+    const itemUrl = `/zh/item/${sale.url}/${sale.saleId}`;
+    return 0;
 }
 
-setTimeout(_ => {
-    chrome.runtime.sendMessage({action: 'getBuffOrder'}, response => {
-        if (response) {
-            console.log('Received data from background.js:BuFF Order Price Loaded!');
-            buffOrder = response.data
-        } else {
-            console.error('Failed to receive data from background.js');
-        }
-    });
-}, 8 * 1000)
+// setTimeout(_ => {
+//     chrome.runtime.sendMessage({action: 'getBuffOrder'}, response => {
+//         if (response) {
+//             console.log('Received data from background.js:BuFF Order Price Loaded!');
+//             buffOrder = response.data
+//         } else {
+//             console.error('Failed to receive data from background.js');
+//         }
+//     });
+// }, 8 * 1000)
 
 
 class CartPage {

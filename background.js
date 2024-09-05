@@ -4,6 +4,8 @@ let reconnectInterval = 120 * 1000; // 重连间隔时间，单位毫秒
 let maxReconnectAttempts = 10; // 最大重连次数
 
 function connectWebSocket() {
+    sendMessageToContentScript({message: '尝试连接到Websocket'})
+
     if (!socket || socket.readyState !== WebSocket.OPEN) {
         socket = new WebSocket('wss://skinport.com/socket.io/?EIO=4&transport=websocket');
         socket.onopen = () => {
@@ -17,6 +19,7 @@ function connectWebSocket() {
         };
         socket.onmessage = (event) => {
             const receivedMessage = event.data;
+            sendMessageToContentScript({message:receivedMessage})
 
             // 检查收到的消息，根据不同的开头进行不同的处理
             if (receivedMessage.startsWith("0")) {
@@ -109,4 +112,4 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
 
 // 在扩展启动时连接 WebSocket
 connectWebSocket();
-initBuffOrderData();
+// initBuffOrderData();
