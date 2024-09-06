@@ -1,25 +1,30 @@
 let socket;
 let buffOrder;
-let reconnectInterval = 120 * 1000; // 重连间隔时间，单位毫秒
-let maxReconnectAttempts = 10; // 最大重连次数
+let isConnected = false;  // 跟踪连接状态
 
 function connectWebSocket() {
-    sendMessageToContentScript({message: '尝试连接到Websocket'})
+    console.log('尝试连接到Websocket')
 
     if (!socket || socket.readyState !== WebSocket.OPEN) {
         socket = new WebSocket('wss://skinport.com/socket.io/?EIO=4&transport=websocket');
         socket.onopen = () => {
-            sendMessageToContentScript({message: 'Connected to WebSocket'})
+            console.log('WebSocket connected');
+            isConnected = true;  // 连接成功，更新状态
         };
         socket.onclose = () => {
-            sendMessageToContentScript({message: 'WebSocket connection closed'})
+            console.log('WebSocket closed');
+            isConnected = false;  // 连接关闭，更新状态
+            reconnect();          // 重新连接
         };
         socket.onerror = (error) => {
-            sendMessageToContentScript({message: 'WebSocket error:', error})
+            console.log('WebSocket error: ', error);
+            isConnected = false;  // 发生错误，更新状态
+            socket.close();       // 强制关闭以重新连接
         };
         socket.onmessage = (event) => {
             const receivedMessage = event.data;
-            sendMessageToContentScript({message:receivedMessage})
+            console.log(receivedMessage)
+            // sendMessageToContentScript({message:receivedMessage})
 
             // 检查收到的消息，根据不同的开头进行不同的处理
             if (receivedMessage.startsWith("0")) {
@@ -91,14 +96,11 @@ function sendMessageToContentScript(message) {
 }
 
 function reconnect() {
-    if (maxReconnectAttempts > 0) {
+    if (!isConnected) {  // 只有在没有连接的情况下，才尝试重新连接
         setTimeout(() => {
-            maxReconnectAttempts--;
-            sendMessageToContentScript({message: `Attempting to reconnect. Attempts left: ${maxReconnectAttempts}`});
+            console.log('Attempting to reconnect...');
             connectWebSocket();
-        }, reconnectInterval);
-    } else {
-        sendMessageToContentScript({message: 'Max reconnect attempts reached. Please refresh the page.'});
+        }, 30 * 1000);  // 每30秒尝试一次
     }
 }
 
@@ -111,5 +113,5 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
 });
 
 // 在扩展启动时连接 WebSocket
-// connectWebSocket();
+connectWebSocket();
 // initBuffOrderData();

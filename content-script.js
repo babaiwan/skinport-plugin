@@ -15,7 +15,7 @@ chrome.runtime.onMessage.addListener(function (message, sender, sendResponse) {
                 });
 
                 // 2.刷新页面,自动结账
-                if (cartPrice >= 16){
+                if (cartPrice >= 16) {
                     window.location.replace('https://skinport.com/zh/cart');
                 }
                 break;
@@ -24,28 +24,39 @@ chrome.runtime.onMessage.addListener(function (message, sender, sendResponse) {
     }
 });
 
-function addItemToCart(sale){
+function addItemToCart(sale) {
     console.log('发送fetch请求,添加至购物车')
     console.log(sale)
-    let data = new FormData(); // 将表单节点数据封装为 FormData 格式
-    data.append("sales[0][id]",sale.saleId);
-    data.append("sales[0][price]",sale.salePrice);
-    data.append("sex","male");
+    if (sale.salePrice < 1600) { // 之后换成校验buyerPrice
+        return 0
+    }
+    let data = new FormData();
+    data.append("sales[0][id]", sale.saleId);
+    data.append("sales[0][price]", sale.salePrice);
+
     fetch("https://skinport.com/api/cart/add", {
         headers: {
-            // 注意这里不要设置 Content-Type 请求头，否则会导致错误
-            "cookie":"i18n=zh; _ga=GA1.2.446633341.1702440791; connect.sid=s%3AtZFIuqZrd5AS38ZOfu5T9nPlYKQttXf0.75SnANHilRpFLWAVMoLccH%2FGAWRXKn0IMbd2YBI%2BbiI; _csrf=TaYhDIHjMnsBmVHLX5Dt5MPG; scid=eyJlbmMiOiJBMTI4Q0JDLUhTMjU2IiwiYWxnIjoiQTE5MktXIn0.8YXMFzyLTXeXaCKkXXZXE12S91HKoOCCaL_EQK-mOeQLpa4pLCFJ8A.fIB1xVmO9tIlIU9MejOodA.bkNap_mjEC6UEKVNOLjdiLjzDMqHqm-Jx5E6-n_Qpq4pOWE8D4unZ5xIghmdNTAwd1Zse3YaJy5ncZU0QOgRWjvOX7lx3-yA_UF9i9C7fPgR5gH2H2p9GcWo2HGdiw8WK21BvtoXPCIg9KEjDtxT-3q41AjRy-jqEPVGt8M3xbtQdce1ZfBa1__1DwIgIqGTq7Q9VLy-vDRzvk13yhvOPdqA2gKw6_p5qKN-bW9fDM2ZKn3qs8xK_bLSGkTi8NxTY7KrB5ZQzkN4cN6tnyftqzS57GRH1aAfgm-1lyCBPCpFfKWdg3Mm5l3LpCWvoKSO65rx4-YxinPM8OpXOAcPZ_L3SMnTQd7fu6gq_VWN9X51S3_PgeMrKa21-0jjq_lKE_NSsO8DviHhnkwYjq23EwNj_S8_BdcWRPgRUUnPsJW3nCcFpvM-26u0bJDSyoagr03uXCXLwiI47-wp6CrI6UMBDKoPIALV33OGoclSAwvQHYyCQK8a_KQB-tD8gs3T8KabdU-wZD_0kZAVK3wj01gVfauDD3Yr8bGzlbINdXCYtBRwONvWyu-RUWfzEqEFVcayshu8eQKldLeWMmwUjmDtukwVbJyOqWOP0skEmSYI2czutPxria2vBS6wCu2JrCUbcuZlmmyvmCgSq5kn7_0T3D17S0QokLyTGZLsqoMaK4k3mVsgE2OwU2PPwD02.QLOdnqqZ7hvdGqOnCs-H6Q; __cf_bm=M82YSWkyXmUnXt_rmb2aN50E0ecILUqtoVyoiT_CRhw-1725556546-1.0.1.1-tH1acZvkDCVB4yWLPn9WoZsLAaoit.h7ycROFOk8Ivv7_HTgo_JrnONlqf7V331cFeN.Ig6.8LDmcbazPGYI1Q; cf_clearance=nAf9bqS5PjzZul_7L1SEtoGd5WeyrOdQDhybUmv2mvQ-1725556547-1.2.1.1-ca8UTXgVZ2V3I3Zgo9YK7hmOnh_72JwpVj0zuc9L9xGbnvZuqSa965quLBYq7vTwSjj5jSh1bJfuLQHH2Wy8doE9xvHjEuCJRYPIqjlv7SH0U_prL2WubNSvxMABUyeoH6dZ_H7LNsT43Y2BrgY4UUto5rL.hu8mhBTBktRlRzAlH7iXk4uq89k.C9oHZnef80XT6Y8AMGlJFTlUHP.wS.SlGV7VHy2EFnQyxGoYe9ZnnrSe9Zq14ar3gIShFwCzwEwYZMVx3oTO_5aBZrE7F2mDOreUp59P2hLSYCGooaNeZFAncEUfmZByRgHzb2omVFLm7hPVGNc.4EcHmcPgg9LNPyk44Uc8cf8nc.v4Z6amAlfpQQqSFqORtWRjvoTp; _uetsid=e1962a8069e311efa1036393badbcb01; _uetvid=13c8a410fbe011ee9da86de8930c6dd9; _ga_JQVJ6LN9T1=GS1.2.1725550764.441.1.1725556748.47.0.0",
-            "sec-ch-ua":"\"Chromium\";v=\"128\", \"Not;A=Brand\";v=\"24\", \"Google Chrome\";v=\"128\"",
+            ":authority": "skinport.com",
+            ":method": "POST",
+            ":path": "/api/cart/add",
+            ":scheme": "https",
+            "cookie": "i18n=zh; _ga=GA1.2.446633341.1702440791; connect.sid=s%3AtZFIuqZrd5AS38ZOfu5T9nPlYKQttXf0.75SnANHilRpFLWAVMoLccH%2FGAWRXKn0IMbd2YBI%2BbiI; _csrf=TaYhDIHjMnsBmVHLX5Dt5MPG; scid=eyJlbmMiOiJBMTI4Q0JDLUhTMjU2IiwiYWxnIjoiQTE5MktXIn0.8YXMFzyLTXeXaCKkXXZXE12S91HKoOCCaL_EQK-mOeQLpa4pLCFJ8A.fIB1xVmO9tIlIU9MejOodA.bkNap_mjEC6UEKVNOLjdiLjzDMqHqm-Jx5E6-n_Qpq4pOWE8D4unZ5xIghmdNTAwd1Zse3YaJy5ncZU0QOgRWjvOX7lx3-yA_UF9i9C7fPgR5gH2H2p9GcWo2HGdiw8WK21BvtoXPCIg9KEjDtxT-3q41AjRy-jqEPVGt8M3xbtQdce1ZfBa1__1DwIgIqGTq7Q9VLy-vDRzvk13yhvOPdqA2gKw6_p5qKN-bW9fDM2ZKn3qs8xK_bLSGkTi8NxTY7KrB5ZQzkN4cN6tnyftqzS57GRH1aAfgm-1lyCBPCpFfKWdg3Mm5l3LpCWvoKSO65rx4-YxinPM8OpXOAcPZ_L3SMnTQd7fu6gq_VWN9X51S3_PgeMrKa21-0jjq_lKE_NSsO8DviHhnkwYjq23EwNj_S8_BdcWRPgRUUnPsJW3nCcFpvM-26u0bJDSyoagr03uXCXLwiI47-wp6CrI6UMBDKoPIALV33OGoclSAwvQHYyCQK8a_KQB-tD8gs3T8KabdU-wZD_0kZAVK3wj01gVfauDD3Yr8bGzlbINdXCYtBRwONvWyu-RUWfzEqEFVcayshu8eQKldLeWMmwUjmDtukwVbJyOqWOP0skEmSYI2czutPxria2vBS6wCu2JrCUbcuZlmmyvmCgSq5kn7_0T3D17S0QokLyTGZLsqoMaK4k3mVsgE2OwU2PPwD02.QLOdnqqZ7hvdGqOnCs-H6Q",
+            "sec-ch-ua": "\"Chromium\";v=\"128\", \"Not;A=Brand\";v=\"24\", \"Google Chrome\";v=\"128\"",
             "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0.0.0 Safari/537.36",
-            "referer": "https://skinport.com/zh/market"
+            "referer": "https://skinport.com/zh/market",
+            // Other headers
+            "Sec-Ch-Ua-Mobile": "?0",
+            "Sec-Ch-Ua-Platform": "\"Windows\"",
+            "Sec-Fetch-Dest": "empty",
+            "Sec-Fetch-Site": "same-origin",
+            "Sec-Fetch-Mode": "cors"
         },
         method: "POST",
-        Origin: window.location.protocol + "//" + window.location.host,
-        // fetch 的 body 发送 data
         body: data
-    }).then(r => {
-
     })
+        .then(response => response.json())
+        .then(data => console.log('Success:', data))
+        .catch(error => console.error('Error:', error));
     return 0;
 }
 
@@ -109,9 +120,9 @@ function clickButtonIfAmountEnough() {
         // 创建一个 MutationObserver 实例
         new Promise(resolve => {
             var observer = new MutationObserver(function (mutationsList, observer) {
-                mutationsList.forEach(function(mutation) {
+                mutationsList.forEach(function (mutation) {
                     if (mutation.type === 'childList' && mutation.addedNodes.length > 0) {
-                        mutation.addedNodes.forEach(function(node) {
+                        mutation.addedNodes.forEach(function (node) {
                             // 在这里检查你想要的两个元素是否被添加
                             var alipaySpan = $(node).find('span.adyen-checkout__payment-method__name:contains("AliPay")');
                             var paymentButton = $(node).find('span.adyen-checkout__button__text:contains("继续至 AliPay")');
@@ -144,7 +155,7 @@ function clickButtonIfAmountEnough() {
                 attributeFilter: ['class']
             });
         }).then(paymentButton => {
-            const targetDiv =$('#cf-turnstile')[0]
+            const targetDiv = $('#cf-turnstile')[0]
             if (targetDiv) {
                 const observer = new MutationObserver((mutationsList, observer) => {
                     for (let mutation of mutationsList) {
@@ -163,7 +174,7 @@ function clickButtonIfAmountEnough() {
                     }
                 });
 
-                const config = { childList: true };
+                const config = {childList: true};
                 observer.observe(targetDiv, config);
             } else {
                 console.error('targetDiv is not a valid DOM node.');
