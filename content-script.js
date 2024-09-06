@@ -28,10 +28,12 @@ chrome.runtime.onMessage.addListener(function (message, sender, sendResponse) {
 function addItemToCart(sale) {
     console.log('发送fetch请求,添加至购物车')
     console.log(sale)
-    const params = new URLSearchParams();
-    params.append("sales[0][id]", sale.saleId);
-    params.append("sales[0][price]", sale.salePrice);
-    params.append("_csrf", "MR7o32uH-03zvTW_-zZOqFWNLDpCyqjq8OtQ");
+
+    const body =  new URLSearchParams({
+        "sales[0][id]": sale.saleId,
+        "sales[0][price]": sale.salePrice,
+        "_csrf": "MR7o32uH-03zvTW_-zZOqFWNLDpCyqjq8OtQ"
+    })
 
     debugger
     fetch("https://skinport.com/api/cart/add", {
@@ -50,7 +52,7 @@ function addItemToCart(sale) {
             "Sec-Fetch-Mode": "cors"
         },
         method: "POST",
-        body: params.toString()
+        body: body
     })
         .then(response => {
             console.log(response)
