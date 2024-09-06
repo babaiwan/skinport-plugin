@@ -34,6 +34,7 @@ function addItemToCart(sale) {
     data.append("sales[0][id]", sale.saleId);
     data.append("sales[0][price]", sale.salePrice);
 
+    debugger
     fetch("https://skinport.com/api/cart/add", {
         headers: {
             ":authority": "skinport.com",
@@ -54,8 +55,10 @@ function addItemToCart(sale) {
         method: "POST",
         body: data
     })
-        .then(response => response.json())
-        .then(data => console.log('Success:', data))
+        .then(response => {
+            console.log(response)
+            debugger
+        })
         .catch(error => console.error('Error:', error));
     return 0;
 }
