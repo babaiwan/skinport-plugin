@@ -1,6 +1,6 @@
 let socket;
-let buffOrder;
 let isConnected = false;  // 跟踪连接状态
+let buffOrder = null;
 
 function connectWebSocket() {
     console.log('尝试连接到Websocket')
@@ -72,7 +72,6 @@ function connectWebSocket() {
 
 function initBuffOrderData() {
     const apiUrl = 'http://1.94.107.116:8081/hangKnife/base/buff/orderPrice';
-
     fetch(apiUrl)
         .then(response => {
             if (!response.ok) {
@@ -80,8 +79,9 @@ function initBuffOrderData() {
             }
             return response.json(); // 返回一个Promise
         })
-        .then(data => {
-            buffOrder = data
+        .then(json => {
+            console.log('init Buff Order Data done')
+            buffOrder = json.data
         })
         .catch(error => {
             console.error('Fetch error:', error);
@@ -114,4 +114,4 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
 
 // 在扩展启动时连接 WebSocket
 connectWebSocket();
-// initBuffOrderData();
+initBuffOrderData();

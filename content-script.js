@@ -13,8 +13,12 @@ chrome.runtime.onMessage.addListener(function (message, sender, sendResponse) {
                 let cartPrice = 0;
                 let arr = []
                 message.arr.forEach(sale => {
-                    cartPrice += sale.salePrice
-                    arr.push(addItemToCart(sale));
+                    if (buffOrder != null && buffOrder[sale.marketHashName] !== undefined && buffOrder[sale.marketHashName] !== null){
+                        let buffOrderPrice = buffOrder[sale.marketHashName]
+                        debugger
+                    }
+                    // cartPrice += sale.salePrice
+                    // arr.push(addItemToCart(sale));
                 });
 
                 Promise.all(arr).then(responseArr=>{
@@ -23,7 +27,9 @@ chrome.runtime.onMessage.addListener(function (message, sender, sendResponse) {
                         window.location.replace('https://skinport.com/zh/cart');
                     }
                 })
-            break;
+                break;
+            default:
+                break;
         }
 
     }
@@ -48,17 +54,6 @@ function addItemToCart(sale) {
         body: params
     })
 }
-
-// setTimeout(_ => {
-//     chrome.runtime.sendMessage({action: 'getBuffOrder'}, response => {
-//         if (response) {
-//             console.log('Received data from background.js:BuFF Order Price Loaded!');
-//             buffOrder = response.data
-//         } else {
-//             console.error('Failed to receive data from background.js');
-//         }
-//     });
-// }, 8 * 1000)
 
 function addObserver() {
     console.log('添加监听函数')
@@ -175,8 +170,22 @@ function clickButtonIfAmountEnough() {
     }
 }
 
+function initBuffOrderFromBackground(){
+    setTimeout(_ => {
+        chrome.runtime.sendMessage({action: 'getBuffOrder'}, response => {
+            if (response) {
+                console.log('Received data from background.js:BuFF Order Price Loaded!');
+                buffOrder = response
+            } else {
+                console.error('Failed to receive data from background.js');
+            }
+        });
+    }, 10 * 1000)
+}
+
 $(document).ready(function () {
     // 当文档加载完成后执行
     addObserver()
     reloadCsrfToken()
+    initBuffOrderFromBackground()
 });
