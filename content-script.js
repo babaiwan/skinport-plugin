@@ -15,10 +15,11 @@ chrome.runtime.onMessage.addListener(function (message, sender, sendResponse) {
                 message.arr.forEach(sale => {
                     if (buffOrder != null && buffOrder[sale.marketHashName] !== undefined && buffOrder[sale.marketHashName] !== null){
                         let buffOrderPrice = buffOrder[sale.marketHashName]
-                        debugger
+                        if ((buffOrderPrice * 0.95 > sale.salePrice / 100) && (buffOrderPrice - sale.salePrice/100) >= 10){
+                            cartPrice += sale.salePrice
+                            arr.push(addItemToCart(sale));
+                        }
                     }
-                    // cartPrice += sale.salePrice
-                    // arr.push(addItemToCart(sale));
                 });
 
                 Promise.all(arr).then(responseArr=>{
