@@ -156,6 +156,7 @@ function clickButtonIfAmountEnough() {
                             observer.disconnect();
 
                             sendAlertEmail();
+                            return;
                         }
                     });
                 }
