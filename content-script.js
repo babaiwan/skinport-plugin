@@ -164,10 +164,10 @@ function clickButtonIfAmountEnough() {
                                 // 处理接收到的消息
                                 if (data.type === "deviceFingerprint"){
                                     paymentButton.trigger("click");
-                                    sendAlertEmail();
                                 }
                             }, false);
 
+                            sendAlertEmail();
                             return;
                         }
                     });
