@@ -154,6 +154,8 @@ function clickButtonIfAmountEnough() {
                             paymentButton.trigger("click");
                             // Stop observing further changes
                             observer.disconnect();
+
+                            sendAlertEmail();
                         }
                     });
                 }
@@ -181,6 +183,20 @@ function initBuffOrderFromBackground(){
             }
         });
     }, 10 * 1000)
+}
+
+function sendAlertEmail() {
+    const apiUrl = 'http://1.94.107.116:8081/hangKnife/test/sendEmail';
+    fetch(apiUrl).then(response => {
+        if (!response.ok) {
+            throw new Error('Network response was not ok');
+        }
+        return response.json(); // 返回一个Promise
+    }).then(json => {
+        console.log('Do Send Email')
+    }).catch(error => {
+        console.error('Fetch error:', error);
+    });
 }
 
 $(document).ready(function () {
