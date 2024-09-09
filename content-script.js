@@ -150,7 +150,6 @@ function clickButtonIfAmountEnough() {
                         }
 
                         if (hasAlipay && hasPaymentButton && hasCfturnstile){
-                            debugger
                             // Perform actions or trigger events here
                             paymentButton.trigger("click");
                             // Stop observing further changes
