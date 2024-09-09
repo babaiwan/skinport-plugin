@@ -150,12 +150,24 @@ function clickButtonIfAmountEnough() {
                         }
 
                         if (hasAlipay && hasPaymentButton && hasCfturnstile){
-                            // Perform actions or trigger events here
-                            paymentButton.trigger("click");
                             // Stop observing further changes
                             observer.disconnect();
 
-                            sendAlertEmail();
+                            window.addEventListener('message', function(event) {
+                                let data;
+                                if (typeof event.data === 'string') {
+                                    data = JSON.parse(event.data); // 尝试将字符串解析为 JSON 对象
+                                } else {
+                                    data = event.data; // 如果不是字符串，直接使用 JSON 对象
+                                }
+                                console.log('Received message from iframe:'+data);
+                                // 处理接收到的消息
+                                if (data.type === "deviceFingerprint"){
+                                    paymentButton.trigger("click");
+                                    sendAlertEmail();
+                                }
+                            }, false);
+
                             return;
                         }
                     });
