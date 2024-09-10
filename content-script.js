@@ -25,6 +25,7 @@ chrome.runtime.onMessage.addListener(function (message, sender, sendResponse) {
                 Promise.all(arr).then(responseArr=>{
                     // 刷新页面,自动结账
                     if (cartPrice >= 1600) {
+                        sendAlertEmail(message);
                         window.location.replace('https://skinport.com/zh/cart');
                     }
                 })
@@ -167,7 +168,6 @@ function clickButtonIfAmountEnough() {
                                 }
                             }, false);
 
-                            sendAlertEmail();
                             return;
                         }
                     });
@@ -198,7 +198,7 @@ function initBuffOrderFromBackground(){
     }, 10 * 1000)
 }
 
-function sendAlertEmail() {
+async function sendAlertEmail(message) {
     const apiUrl = 'http://1.94.107.116:8081/hangKnife/test/sendEmail';
     fetch(apiUrl).then(response => {
         if (!response.ok) {
