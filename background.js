@@ -115,3 +115,21 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
 // 在扩展启动时连接 WebSocket
 connectWebSocket();
 initBuffOrderData();
+
+
+// background.js
+function checkActiveTabUrl() {
+    chrome.tabs.query({active: true, currentWindow: true}, function (tabs) {
+        let activeTab = tabs[0];
+        let tabUrl = activeTab.url;
+
+        // Check if the URL is not skinport.com
+        if (!tabUrl.includes("skinport.com")) {
+            // Redirect to skinport.com
+            sendMessageToContentScript({action: 'redirectSkinport'});
+        }
+    });
+}
+
+// Periodically check the active tab's URL (every 15 min)
+setInterval(checkActiveTabUrl, 15 * 60 * 1000);
