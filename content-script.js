@@ -210,8 +210,6 @@ async function sendAlertEmail() {
         }
         return response.json(); // 返回一个Promise
     }).then(json => {
-        debugger
-
         const extractedData = json.result.cart.map(item => {
             return {
                 marketHashName: item.marketHashName,
