@@ -166,7 +166,7 @@ function clickButtonIfAmountEnough() {
                                 console.log('Received message from iframe:' + data);
                                 // 处理接收到的消息
                                 if (data.type === "deviceFingerprint") {
-                                    // paymentButton.trigger("click");
+                                    paymentButton.trigger("click");
                                     sendAlertEmail();
                                 }
                             }, false);
