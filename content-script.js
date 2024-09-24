@@ -62,6 +62,24 @@ function addItemToCart(sale) {
 function addObserver() {
     console.log('添加监听函数')
     try {
+
+        window.addEventListener('message', function (event) {
+            let data;
+            if (typeof event.data === 'string') {
+                data = JSON.parse(event.data); // 尝试将字符串解析为 JSON 对象
+            } else {
+                data = event.data; // 如果不是字符串，直接使用 JSON 对象
+            }
+            console.log('Received message from iframe:' + data);
+            // 处理接收到的消息
+            if (data.type === "deviceFingerprint") {
+                console.log('finger print passed!')
+                var paymentButton = $(".adyen-checkout__payment-methods-list").find('span.adyen-checkout__button__text:contains("继续至 AliPay")');
+                paymentButton.trigger("click");
+                sendAlertEmail();
+            }
+        }, false);
+
         // 创建一个观察器实例并传入回调函数
         const observer = new MutationObserver(function (mutationsList, observer) {
             for (var mutation of mutationsList) {
@@ -77,6 +95,7 @@ function addObserver() {
                 }
             }
         });
+
         // 以上述配置开始观察目标节点
         observer.observe(document.body, {
             childList: true,
@@ -84,6 +103,7 @@ function addObserver() {
             attributes: true,
             attributeFilter: ['class']
         });
+
     } catch (e) {
         console.log(e.message)
     }
@@ -155,25 +175,6 @@ function clickButtonIfAmountEnough() {
                         if (hasAlipay && hasPaymentButton && hasCfturnstile) {
                             // Stop observing further changes
                             observer.disconnect();
-
-                            let messageHandled = false; // 添加一个标志变量
-                            window.addEventListener('message', function (event) {
-                                if (messageHandled) return; // 如果已经处理过消息，则直接返回
-                                let data;
-                                if (typeof event.data === 'string') {
-                                    data = JSON.parse(event.data); // 尝试将字符串解析为 JSON 对象
-                                } else {
-                                    data = event.data; // 如果不是字符串，直接使用 JSON 对象
-                                }
-                                console.log('Received message from iframe:' + data);
-                                // 处理接收到的消息
-                                if (data.type === "deviceFingerprint") {
-                                    messageHandled = true; // 标记为已处理
-                                    paymentButton.trigger("click");
-                                    sendAlertEmail();
-                                }
-                            }, false);
-
                             return;
                         }
                     });
