@@ -156,7 +156,9 @@ function clickButtonIfAmountEnough() {
                             // Stop observing further changes
                             observer.disconnect();
 
+                            let messageHandled = false; // 添加一个标志变量
                             window.addEventListener('message', function (event) {
+                                if (messageHandled) return; // 如果已经处理过消息，则直接返回
                                 let data;
                                 if (typeof event.data === 'string') {
                                     data = JSON.parse(event.data); // 尝试将字符串解析为 JSON 对象
@@ -166,6 +168,7 @@ function clickButtonIfAmountEnough() {
                                 console.log('Received message from iframe:' + data);
                                 // 处理接收到的消息
                                 if (data.type === "deviceFingerprint") {
+                                    messageHandled = true; // 标记为已处理
                                     paymentButton.trigger("click");
                                     sendAlertEmail();
                                 }
