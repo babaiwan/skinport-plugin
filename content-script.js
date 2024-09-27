@@ -169,8 +169,6 @@ function clickButtonIfAmountEnough() {
                                 console.log('Received message from iframe:' + data);
                                 // 处理接收到的消息
                                 if (data.type === "deviceFingerprint") {
-                                    console.log('finger print passed!')
-                                    var paymentButton = $(".adyen-checkout__payment-methods-list").find('span.adyen-checkout__button__text:contains("继续至 AliPay")');
                                     paymentButton.trigger("click");
                                     sendAlertEmail();
                                 }
