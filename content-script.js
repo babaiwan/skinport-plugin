@@ -4,6 +4,15 @@ console.log('content-script js loaded')
 let _csrf = null;
 let buffOrder = null;
 let clickBtn = false;
+let savedRules = []
+
+// 加载保存的规则
+function loadSavedRules() {
+    chrome.storage.local.get('settings', (data) => {
+        savedRules = data.settings || []; // 默认是空数组
+    });
+}
+
 chrome.runtime.onMessage.addListener(function (message, sender, sendResponse) {
     console.log(message);
     if (message.action) {
@@ -13,13 +22,29 @@ chrome.runtime.onMessage.addListener(function (message, sender, sendResponse) {
                 let cartPrice = 0;
                 let arr = []
                 message.arr.forEach(sale => {
-                    if (buffOrder != null && buffOrder[sale.marketHashName] !== undefined && buffOrder[sale.marketHashName] !== null) {
-                        let buffOrderPrice = buffOrder[sale.marketHashName]
-                        if ((buffOrderPrice * 0.95 > sale.salePrice / 100) && (buffOrderPrice - sale.salePrice / 100) >= 10) {
-                            cartPrice += sale.salePrice
-                            arr.push(addItemToCart(sale));
+                    debugger
+                    savedRules.forEach(rule => {
+                        let alert_price = rule.alert_price
+                        let paint_index = rule.paint_index
+                        let paint_wear = rule.paint_wear
+
+                        if (rule.marketHashName === sale.marketHashName && (sale.salePrice / 100 <= alert_price)) {
+                            let addToCart = false
+                            if (paint_index != null){
+                                if (sale.pattern == paint_index){
+                                    addToCart = true
+                                }
+                            }else if (paint_wear != null){
+                                if (sale.wear <= paint_wear){
+                                    addToCart = true
+                                }
+                            }
+                            if (addToCart){
+                                cartPrice += sale.salePrice;
+                                arr.push(addItemToCart(sale));
+                            }
                         }
-                    }
+                    });
                 });
 
                 Promise.all(arr).then(responseArr => {
@@ -246,6 +271,7 @@ function sendAlertEmail() {
 $(document).ready(function () {
     // 当文档加载完成后执行 判断当前网站是否是 skinport
     if (window.location.hostname === "skinport.com") {
+        loadSavedRules(); // 加载保存的规则
         addObserver()
         reloadCsrfToken()
     }
