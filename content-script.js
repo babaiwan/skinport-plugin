@@ -22,7 +22,6 @@ chrome.runtime.onMessage.addListener(function (message, sender, sendResponse) {
                 let cartPrice = 0;
                 let arr = []
                 message.arr.forEach(sale => {
-                    debugger
                     savedRules.forEach(rule => {
                         let alert_price = rule.alert_price
                         let paint_index = rule.paint_index
