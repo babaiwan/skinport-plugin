@@ -191,19 +191,6 @@ function clickButtonIfAmountEnough() {
     }
 }
 
-function initBuffOrderFromBackground() {
-    setTimeout(_ => {
-        chrome.runtime.sendMessage({action: 'getBuffOrder'}, response => {
-            if (response) {
-                console.log('Received data from background.js:BuFF Order Price Loaded!');
-                buffOrder = response
-            } else {
-                console.error('Failed to receive data from background.js');
-            }
-        });
-    }, 10 * 1000)
-}
-
 function sendAlertEmail() {
     if (clickBtn){
         return;
@@ -261,6 +248,5 @@ $(document).ready(function () {
     if (window.location.hostname === "skinport.com") {
         addObserver()
         reloadCsrfToken()
-        initBuffOrderFromBackground()
     }
 });

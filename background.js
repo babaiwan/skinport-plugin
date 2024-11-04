@@ -1,15 +1,18 @@
 let socket;
 let isConnected = false;  // 跟踪连接状态
-let buffOrder = null;
 
 function connectWebSocket() {
     console.log('尝试连接到Websocket')
+    chrome.runtime.sendMessage({text: '尝试连接到Websocket', action: 'websocket'});
 
     if (!socket || socket.readyState !== WebSocket.OPEN) {
         socket = new WebSocket('wss://skinport.com/socket.io/?EIO=4&transport=websocket');
         socket.onopen = () => {
             console.log('WebSocket connected');
             isConnected = true;  // 连接成功，更新状态
+
+            // 发送消息到 popup.js
+            chrome.runtime.sendMessage({text: 'Websocket连接成功', action: 'websocket'});
         };
         socket.onclose = () => {
             console.log('WebSocket closed');
@@ -24,7 +27,6 @@ function connectWebSocket() {
         socket.onmessage = (event) => {
             const receivedMessage = event.data;
             console.log(receivedMessage)
-            // sendMessageToContentScript({message:receivedMessage})
 
             // 检查收到的消息，根据不同的开头进行不同的处理
             if (receivedMessage.startsWith("0")) {
@@ -50,10 +52,12 @@ function connectWebSocket() {
                         const eventType = events.eventType;
 
                         if (eventType === "listed") {
-                            const sales = events.sales;
 
                             // 将消息发送给 content-script.js(最好后期发给skinport的tab)
-                            sendMessageToContentScript({arr: sales, action: 'listed'})
+                            sendMessageToContentScript({arr: events.sales, action: 'listed'})
+
+                            // 发送消息给 popup.js
+                            chrome.runtime.sendMessage({sales: events.sales, action: 'websocket'});
 
                             // 处理饰品信息
                             // 这里可以调用处理函数来处理销售信息
@@ -68,24 +72,6 @@ function connectWebSocket() {
             }
         };
     }
-}
-
-function initBuffOrderData() {
-    const apiUrl = 'http://1.94.107.116:8081/hangKnife/base/buff/orderPrice';
-    fetch(apiUrl)
-        .then(response => {
-            if (!response.ok) {
-                throw new Error('Network response was not ok');
-            }
-            return response.json(); // 返回一个Promise
-        })
-        .then(json => {
-            console.log('init Buff Order Data done')
-            buffOrder = json.data
-        })
-        .catch(error => {
-            console.error('Fetch error:', error);
-        });
 }
 
 // 发送数据给content-script.js
@@ -104,18 +90,8 @@ function reconnect() {
     }
 }
 
-chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
-    switch (message.action) {
-        case "getBuffOrder":
-            sendResponse(buffOrder);
-            break;
-    }
-});
-
 // 在扩展启动时连接 WebSocket
 connectWebSocket();
-initBuffOrderData();
-
 
 // background.js
 function checkActiveTabUrl() {
