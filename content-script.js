@@ -30,11 +30,11 @@ chrome.runtime.onMessage.addListener(function (message, sender, sendResponse) {
 
                         if (rule.marketHashName === sale.marketHashName && (sale.salePrice / 100 <= alert_price)) {
                             let addToCart = false
-                            if (paint_index != null){
+                            if (paint_index != ""){
                                 if (sale.pattern == paint_index){
                                     addToCart = true
                                 }
-                            }else if (paint_wear != null){
+                            }else if (paint_wear != ""){
                                 if (sale.wear <= paint_wear){
                                     addToCart = true
                                 }
