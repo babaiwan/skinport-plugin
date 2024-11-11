@@ -72,10 +72,6 @@ function connectWebSocket() {
 
                             // 发送消息给 popup.js
                             chrome.runtime.sendMessage({sales: events.sales, action: 'websocket'});
-
-                            // 处理饰品信息
-                            // 这里可以调用处理函数来处理销售信息
-                            handleSales(sales);
                         }
                     }
                 } catch (error) {
