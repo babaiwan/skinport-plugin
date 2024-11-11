@@ -1,5 +1,19 @@
 let socket;
 let isConnected = false;  // 跟踪连接状态
+let savedData = {}
+chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
+    if (message.action === 'saveData') {
+        savedData = message.data;
+
+        // 通知 content.js 数据已更新
+        notifyContentScripts(savedData);
+
+        console.log('Data saved in background !');
+
+    } else if (message.action === 'getData') {
+        sendResponse(savedData);  // 返回保存的数据
+    }
+});
 
 function connectWebSocket() {
     console.log('尝试连接到Websocket')
@@ -61,7 +75,7 @@ function connectWebSocket() {
 
                             // 处理饰品信息
                             // 这里可以调用处理函数来处理销售信息
-                            // handleSales(sales);
+                            handleSales(sales);
                         }
                     }
                 } catch (error) {
@@ -72,6 +86,15 @@ function connectWebSocket() {
             }
         };
     }
+}
+
+// 通知所有活动标签页的 content.js 刷新数据
+function notifyContentScripts(data) {
+    chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
+        tabs.forEach((tab) => {
+            chrome.tabs.sendMessage(tab.id, { action: 'updateData', data: data });
+        });
+    });
 }
 
 // 发送数据给content-script.js

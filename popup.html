@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html>
 <head>
+    <meta charset="UTF-8">
     <script src="popup.js"></script>
     <style>
         body {
@@ -12,7 +13,7 @@
         }
 
         .message-container{
-            height: 150px;
+            height: 155px;
             overflow: auto;
         }
 
@@ -77,6 +78,41 @@
         button:hover {
             background-color: #218838;
         }
+
+        .pagination {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            margin-top: 15px;
+        }
+
+        .pagination button {
+            padding: 8px 12px;
+            margin: 0 5px;
+            border: 1px solid #007bff;
+            background-color: white;
+            color: #007bff;
+            border-radius: 4px;
+            cursor: pointer;
+            transition: background-color 0.3s;
+        }
+
+        .pagination button.active {
+            background-color: #007bff;
+            color: white;
+            font-weight: bold;
+        }
+
+        .pagination button:hover:not(.active) {
+            background-color: #f0f0f0;
+        }
+
+        .pagination button:disabled {
+            background-color: #e9ecef;
+            color: #6c757d;
+            cursor: not-allowed;
+        }
+
     </style>
 </head>
 <body>
@@ -85,30 +121,22 @@
     <!-- 消息将动态添加到这里 -->
 </div>
 
-<h2>Settings</h2>
-<div class="input-container">
-    <input type="text" id="marketHashName" placeholder="Market Hash Name">
-    <input type="text" id="paint_wear" placeholder="Paint Wear">
-    <input type="text" id="paint_index" placeholder="Paint Index">
-    <input type="text" id="alert_price" placeholder="Alert Price">
-</div>
-<button id="saveSettingButton">Save Setting</button>
+<button id="getOrderData">加载求购数据</button>
 
 <h2>Saved Settings</h2>
 <table id="settingsTable">
     <thead>
     <tr>
-        <th>marketHashName</th>
-        <th>paint_wear</th>
-        <th>paint_index</th>
-        <th>alert_price</th>
+        <th>MarketHashName</th>
+        <th>最高求购价</th>
     </tr>
     </thead>
     <tbody>
     <!-- 这里会动态添加设置 -->
     </tbody>
 </table>
+<div id="pageContainer">
 
-<script src="popup.js"></script>
+</div>
 </body>
 </html>

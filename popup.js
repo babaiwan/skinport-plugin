@@ -1,6 +1,20 @@
 document.addEventListener('DOMContentLoaded', () => {
-    const settingsTableBody = document.querySelector('#settingsTable tbody');
-    loadSettings();
+    const settingsTable = document.getElementById('settingsTable').getElementsByTagName('tbody')[0];
+    const getOrderDataButton = document.getElementById('getOrderData');
+    const pageContainer = document.getElementById("pageContainer")
+
+    let currentPage = 1;
+    const pageSize = 10; // 每页显示的行数
+    const maxPageButtons = 5; // 最大显示的页码按钮数量
+
+    // 从 background.js 请求数据
+    chrome.runtime.sendMessage({ action: 'getData' }, (response) => {
+        if (response) {
+            displayPage(response, currentPage);
+            addPaginationControls(response);
+        }
+    });
+
 
     chrome.runtime.onMessage.addListener((message) => {
         if (message.action === 'websocket') {
@@ -8,19 +22,27 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     });
 
-    function loadSettings() {
-        chrome.storage.local.get(null, (data) => {
-            settingsTableBody.innerHTML = ''; // 清空表格内容
-            // 遍历所有设置并添加到表格中
-            for (const values of data.settings) {
-                const newRow = settingsTableBody.insertRow();
-                newRow.insertCell(0).textContent = values.marketHashName || '';
-                newRow.insertCell(1).textContent = values.paint_wear || '';
-                newRow.insertCell(2).textContent = values.paint_index || '';
-                newRow.insertCell(3).textContent = values.alert_price || '';
-            }
-        });
-    }
+    getOrderDataButton.addEventListener('click', async () => {
+        try {
+            const response = await fetch('https://www.hangknife.com/api/base/buff/orderPrice'); // 使用你的接口URL
+            await response.json().then(response=>{
+                let dataMap = response.data
+
+                // 将数据传递到 background.js
+                chrome.runtime.sendMessage({ action: 'saveData', data: dataMap });
+
+                // 分页显示数据
+                displayPage(dataMap, currentPage);
+
+                // 添加分页按钮
+                addPaginationControls(dataMap);
+            })
+
+
+        } catch (error) {
+            console.error('Error fetching data:', error);
+        }
+    });
 
     function displayMessages(message) {
         const messageContainer = document.getElementById('messageContainer');
@@ -33,42 +55,84 @@ document.addEventListener('DOMContentLoaded', () => {
             messageDiv.textContent = `${sale.marketName}, Price: ${(sale.salePrice / 100).toFixed(2)} ${sale.currency}, Pattern: ${sale.pattern}, Wear: ${sale.wear}`;
             messageContainer.appendChild(messageDiv);
 
-            if (currentMessages.length >= 500) {
+            if (currentMessages.length >= 10) {
                 messageContainer.removeChild(currentMessages[0]);
             }
         });
     }
 
-    document.getElementById('saveSettingButton').addEventListener('click', () => {
-        const marketHashName = document.getElementById('marketHashName').value.trim();
-        const paintWear = document.getElementById('paint_wear').value.trim();
-        const paintIndex = document.getElementById('paint_index').value.trim();
-        const alertPrice = document.getElementById('alert_price').value.trim();
+    function displayPage(dataMap, page) {
+        settingsTable.innerHTML = ''; // 清空现有数据
+        const entries = Object.entries(dataMap);
+        const start = (page - 1) * pageSize;
+        const end = start + pageSize;
+        const pageEntries = entries.slice(start, end);
 
-        const settings = {
-            marketHashName,
-            paint_wear: paintWear,
-            paint_index: paintIndex,
-            alert_price: alertPrice,
-        };
-
-        // 获取现有设置
-        chrome.storage.local.get('settings', (data) => {
-            const allSettings = data.settings || []; // 默认是一个数组
-            allSettings.push(settings); // 添加新设置
-
-            // 保存新的设置到 chrome.storage.local
-            chrome.storage.local.set({ settings: allSettings }, () => {
-                loadSettings(); // 重新加载设置表格
-                clearInputs();
-            });
+        pageEntries.forEach(([key, value]) => {
+            const row = document.createElement('tr');
+            row.innerHTML = `
+                <td>${key}</td>
+                <td>${value}</td>
+            `;
+            settingsTable.appendChild(row);
         });
-    });
-
-    function clearInputs() {
-        document.getElementById('marketHashName').value = '';
-        document.getElementById('paint_wear').value = '';
-        document.getElementById('paint_index').value = '';
-        document.getElementById('alert_price').value = '';
     }
+
+    function addPaginationControls(dataMap) {
+        const totalPages = Math.ceil(Object.keys(dataMap).length / pageSize);
+        const paginationContainer = document.createElement('div');
+        paginationContainer.className = 'pagination';
+        paginationContainer.innerHTML = ''; // 清空现有分页
+
+        // 创建 "上一页" 按钮
+        const prevButton = document.createElement('button');
+        prevButton.textContent = '上一页';
+        prevButton.disabled = currentPage === 1;
+        prevButton.addEventListener('click', () => {
+            if (currentPage > 1) {
+                currentPage--;
+                displayPage(dataMap, currentPage);
+                updatePaginationControls(dataMap);
+            }
+        });
+        paginationContainer.appendChild(prevButton);
+
+        // 添加页码按钮
+        const startPage = Math.max(1, currentPage - Math.floor(maxPageButtons / 2));
+        const endPage = Math.min(totalPages, startPage + maxPageButtons - 1);
+
+        for (let i = startPage; i <= endPage; i++) {
+            const button = document.createElement('button');
+            button.textContent = i;
+            button.className = i === currentPage ? 'active' : '';
+            button.addEventListener('click', () => {
+                currentPage = i;
+                displayPage(dataMap, currentPage);
+                updatePaginationControls(dataMap);
+            });
+            paginationContainer.appendChild(button);
+        }
+
+        // 创建 "下一页" 按钮
+        const nextButton = document.createElement('button');
+        nextButton.textContent = '下一页';
+        nextButton.disabled = currentPage === totalPages;
+        nextButton.addEventListener('click', () => {
+            if (currentPage < totalPages) {
+                currentPage++;
+                displayPage(dataMap, currentPage);
+                updatePaginationControls(dataMap);
+            }
+        });
+        paginationContainer.appendChild(nextButton);
+
+        // 清空旧的分页按钮并添加新的分页容器
+        pageContainer.innerHTML = '';
+        pageContainer.appendChild(paginationContainer);
+    }
+
+    function updatePaginationControls(dataMap) {
+        addPaginationControls(dataMap);
+    }
+
 });
