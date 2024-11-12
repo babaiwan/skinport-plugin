@@ -5,6 +5,14 @@ let _csrf = null;
 let buyOrder = null;
 let clickBtn = false;
 
+// 每次刷新页面，从 chrome.storage.local 中获取数据并处理
+chrome.storage.local.get('savedData', (result) => {
+    if (result.savedData) {
+        console.log('BuyOrder Success Loaded !')
+        buyOrder = result.savedData
+    }
+});
+
 // 监听来自 background.js 的消息
 chrome.runtime.onMessage.addListener(function (message, sender, sendResponse) {
     console.log(message);
@@ -15,10 +23,14 @@ chrome.runtime.onMessage.addListener(function (message, sender, sendResponse) {
                 let cartPrice = 0;
                 let arr = []
                 message.arr.forEach(sale => {
-                    let maxBuyerPrice = buyOrder[ sale.marketHashName];
-                    if (maxBuyerPrice != null && sale.salePrice / 100 <= maxBuyerPrice){
-                        cartPrice += sale.salePrice;
-                        arr.push(addItemToCart(sale))
+                    if (buyOrder != null){
+                        let maxBuyerPrice = buyOrder[ sale.marketHashName];
+                        if (maxBuyerPrice != null && sale.salePrice / 100 <= maxBuyerPrice){
+                            cartPrice += sale.salePrice;
+                            arr.push(addItemToCart(sale))
+                        }
+                    }else{
+                        console.log('BuyOrder is null')
                     }
                 });
 
@@ -32,9 +44,6 @@ chrome.runtime.onMessage.addListener(function (message, sender, sendResponse) {
             case "redirectSkinport":
                 console.log('定期检查,跳转至cart页面.....')
                 window.location.href = "https://skinport.com/zh/cart";
-                break;
-            case 'updateData':
-                buyOrder = message.data;
                 break;
             default:
                 break;

@@ -8,8 +8,6 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         // 通知 content.js 数据已更新
         notifyContentScripts(savedData);
 
-        console.log('Data saved in background !');
-
     } else if (message.action === 'getData') {
         sendResponse(savedData);  // 返回保存的数据
     }
@@ -86,9 +84,12 @@ function connectWebSocket() {
 
 // 通知所有活动标签页的 content.js 刷新数据
 function notifyContentScripts(data) {
+    chrome.storage.local.set({ savedData: savedData });
+
+    // 刷新所有标签页,加载content.js
     chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
         tabs.forEach((tab) => {
-            chrome.tabs.sendMessage(tab.id, { action: 'updateData', data: data });
+            chrome.tabs.reload(tab.id);
         });
     });
 }
@@ -96,7 +97,14 @@ function notifyContentScripts(data) {
 // 发送数据给content-script.js
 function sendMessageToContentScript(message) {
     chrome.tabs.query({}, function (tabs) {
-        chrome.tabs.sendMessage(tabs[0].id, message);
+        if (tabs.length === 0) {
+            console.log("No tabs found.");
+            return;
+        }
+
+        tabs.forEach((tab) => {
+            chrome.tabs.sendMessage(tab.id, message);
+        });
     });
 }
 
