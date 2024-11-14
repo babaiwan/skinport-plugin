@@ -1,10 +1,11 @@
 document.addEventListener('DOMContentLoaded', () => {
     const settingsTable = document.getElementById('settingsTable').getElementsByTagName('tbody')[0];
     const getOrderDataButton = document.getElementById('getOrderData');
+    const connectWebSocketButton = document.getElementById('connectWebSocket')
     const pageContainer = document.getElementById("pageContainer")
 
     let currentPage = 1;
-    const pageSize = 10; // 每页显示的行数
+    const pageSize = 5; // 每页显示的行数
     const maxPageButtons = 5; // 最大显示的页码按钮数量
 
     chrome.storage.local.get('savedData', (result) => {

@@ -3,8 +3,13 @@ let isConnected = false;  // 跟踪连接状态
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     if (message.action === 'saveData') {
         chrome.storage.local.set({ savedData: message.data });
+    }else if (message.action === 'connectWebSocket'){
+        connectWebSocket()
     }
 });
+
+// 在扩展启动时连接 WebSocket
+connectWebSocket();
 
 function connectWebSocket() {
     console.log('尝试连接到Websocket')
@@ -72,6 +77,8 @@ function connectWebSocket() {
                 console.log(receivedMessage);
             }
         };
+    }else{
+        console.log('已经连接至WebSocket')
     }
 }
 
@@ -110,22 +117,22 @@ function reconnect() {
     }
 }
 
-// 在扩展启动时连接 WebSocket
-connectWebSocket();
-
 // background.js
 function checkActiveTabUrl() {
-    chrome.tabs.query({active: true, currentWindow: true}, function (tabs) {
-        let activeTab = tabs[0];
-        let tabUrl = activeTab.url;
-
-        // Check if the URL is not skinport.com
-        if (!tabUrl.includes("skinport.com")) {
-            // Redirect to skinport.com
-            sendMessageToContentScript({action: 'redirectSkinport'});
+    chrome.tabs.query({}, function (tabs) {
+        // 每分钟校验是否打开着skinport/cart页面
+        let haveSkinport = false
+        tabs.forEach(tab=>{
+            if (tab.url.includes("skinport.com")){
+                haveSkinport = true
+            }
+        })
+        // 如果没有打开着skinport 把第一个页面打开
+        if (!haveSkinport){
+            chrome.tabs.sendMessage(tabs[0].id, {action: 'redirectSkinport'});
         }
     });
 }
 
-// Periodically check the active tab's URL (every 15 min)
-setInterval(checkActiveTabUrl, 15 * 60 * 1000);
+// Periodically check the active tab's URL (every 1 min)
+setInterval(checkActiveTabUrl, 1 * 60 * 1000);
