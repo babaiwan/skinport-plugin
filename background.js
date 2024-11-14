@@ -38,7 +38,7 @@ function connectWebSocket() {
         };
         socket.onmessage = (event) => {
             const receivedMessage = event.data;
-            console.log(receivedMessage)
+            // console.log(receivedMessage)
 
             // 检查收到的消息，根据不同的开头进行不同的处理
             if (receivedMessage.startsWith("0")) {

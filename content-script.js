@@ -10,6 +10,8 @@ chrome.storage.local.get('savedData', (result) => {
     if (result.savedData) {
         console.log('BuyOrder Success Loaded !')
         buyOrder = result.savedData
+    }else{
+        console.log(new Date()+'求购数据为空')
     }
 });
 
