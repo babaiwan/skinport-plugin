@@ -1,15 +1,8 @@
 let socket;
 let isConnected = false;  // 跟踪连接状态
-let savedData = {}
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     if (message.action === 'saveData') {
-        savedData = message.data;
-
-        // 通知 content.js 数据已更新
-        notifyContentScripts(savedData);
-
-    } else if (message.action === 'getData') {
-        sendResponse(savedData);  // 返回保存的数据
+        chrome.storage.local.set({ savedData: message.data });
     }
 });
 
@@ -82,17 +75,17 @@ function connectWebSocket() {
     }
 }
 
-// 通知所有活动标签页的 content.js 刷新数据
-function notifyContentScripts(data) {
-    chrome.storage.local.set({ savedData: savedData });
-
-    // 刷新所有标签页,加载content.js
-    chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
-        tabs.forEach((tab) => {
-            chrome.tabs.reload(tab.id);
-        });
-    });
-}
+// // 通知所有活动标签页的 content.js 刷新数据
+// function notifyContentScripts(data) {
+//     chrome.storage.local.set({ savedData: savedData });
+//
+//     // 刷新所有标签页,加载content.js
+//     chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
+//         tabs.forEach((tab) => {
+//             chrome.tabs.reload(tab.id);
+//         });
+//     });
+// }
 
 // 发送数据给content-script.js
 function sendMessageToContentScript(message) {

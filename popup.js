@@ -7,12 +7,11 @@ document.addEventListener('DOMContentLoaded', () => {
     const pageSize = 10; // 每页显示的行数
     const maxPageButtons = 5; // 最大显示的页码按钮数量
 
-    // 从 background.js 请求数据
-    chrome.runtime.sendMessage({ action: 'getData' }, (response) => {
-        if (response) {
-            displayPage(response, currentPage);
-            addPaginationControls(response);
-        }
+    chrome.storage.local.get('savedData', (result) => {
+        console.log('load saved Data to popup')
+        let response = result.savedData
+        displayPage(response, currentPage);
+        addPaginationControls(response);
     });
 
 
