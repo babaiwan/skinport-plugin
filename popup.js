@@ -1,7 +1,6 @@
 document.addEventListener('DOMContentLoaded', () => {
     const settingsTable = document.getElementById('settingsTable').getElementsByTagName('tbody')[0];
     const getOrderDataButton = document.getElementById('getOrderData');
-    const connectWebSocketButton = document.getElementById('connectWebSocket')
     const pageContainer = document.getElementById("pageContainer")
 
     let currentPage = 1;
