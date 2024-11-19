@@ -1,5 +1,7 @@
 let socket;
 let isConnected = false;  // 跟踪连接状态
+importScripts('./protobuf.min.js'); // Chrome 插件需要用 importScripts 加载外部文件
+
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     if (message.action === 'saveData') {
         chrome.storage.local.set({ savedData: message.data });
@@ -30,46 +32,38 @@ function connectWebSocket() {
             socket.close();       // 强制关闭以重新连接
         };
         socket.onmessage = (event) => {
-            const receivedMessage = event.data;
-            // console.log(receivedMessage)
+            const data = event.data;
 
-            // 检查收到的消息，根据不同的开头进行不同的处理
-            if (receivedMessage.startsWith("0")) {
-                // 发送回应消息
-                socket.send("40");
-            } else if (receivedMessage.startsWith("40")) {
-                // 发送特定格式的消息
-                socket.send("42[\"saleFeedJoin\",{\"appid\":730,\"currency\":\"CNY\",\"locale\":\"zh\"}]");
-                socket.send("42[\"saleFeedJoin\",{\"appid\":570,\"currency\":\"CNY\",\"locale\":\"zh\"}]");
-            } else if (receivedMessage.startsWith("2")) {
-                // 发送回应消息
-                socket.send("3");
-            } else if (receivedMessage.startsWith("42")) {
+            // 如果消息是二进制数据
+            if (data instanceof ArrayBuffer) {
                 try {
-                    // 解析实际的消息内容
-                    const realMsg = receivedMessage.substring(3, receivedMessage.length - 1);
-                    const msgParts = realMsg.split(",");
-                    const event = msgParts[0];
-
-                    if (event === "\"saleFeed\"") {
-                        const msg = realMsg.split("\"saleFeed\",")[1];
-                        const events = JSON.parse(msg);
-                        const eventType = events.eventType;
-
-                        if (eventType === "listed") {
-
-                            // 将消息发送给 content-script.js(最好后期发给skinport的tab)
-                            sendMessageToContentScript({arr: events.sales, action: 'listed'})
-
-                            // 发送消息给 popup.js
-                            chrome.runtime.sendMessage({sales: events.sales, action: 'websocket'});
-                        }
-                    }
+                    // const decodedMessage = protobuf.SaleFeed.decode(new Uint8Array(data));
+                    console.log('Decoded Protobuf message:', new Uint8Array(data));
+                    debugger
+                    // if (decodedMessage.eventType === "listed") {
+                    //     const sales = decodedMessage.sales;
+                    //
+                    //     // 将消息发送给 content-script.js
+                    //     sendMessageToContentScript({ arr: sales, action: 'listed' });
+                    //
+                    //     // 发送消息给 popup.js
+                    //     chrome.runtime.sendMessage({ sales: sales, action: 'websocket' });
+                    // }
                 } catch (error) {
-                    console.error("[WebSocket Error]:", error);
+                    console.error('[Protobuf Decoding Error]:', error);
                 }
-            } else {
-                console.log(receivedMessage);
+            } else if (typeof data === 'string') {
+                // 处理文本消息
+                if (data.startsWith("0")) {
+                    socket.send("40");
+                } else if (data.startsWith("40")) {
+                    socket.send("42[\"saleFeedJoin\",{\"appid\":730,\"currency\":\"CNY\",\"locale\":\"zh\"}]");
+                    socket.send("42[\"saleFeedJoin\",{\"appid\":570,\"currency\":\"CNY\",\"locale\":\"zh\"}]");
+                } else if (data.startsWith("2")) {
+                    socket.send("3");
+                } else {
+                    console.log(data);
+                }
             }
         };
     }else{
