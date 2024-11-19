@@ -4,8 +4,8 @@ importScripts('./protobuf.min.js'); // Chrome 插件需要用 importScripts 加�
 
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     if (message.action === 'saveData') {
-        chrome.storage.local.set({ savedData: message.data });
-    }else if (message.action === 'connectWebSocket'){
+        chrome.storage.local.set({savedData: message.data});
+    } else if (message.action === 'connectWebSocket') {
         connectWebSocket()
     }
 });
@@ -23,6 +23,35 @@ function connectWebSocket() {
             console.log('WebSocket connected');
             // 发送消息到 popup.js
             chrome.runtime.sendMessage({text: 'Websocket连接成功', action: 'websocket'});
+
+            // 加载 .proto 文件
+            fetchProtoFile()
+                .then(protoText => {
+                    console.log('protoText:')
+                    console.log(protoText)
+                    // 将 proto 文本解析成 Root
+                    const root = protobuf.Root.fromJSON(protoText);
+                    console.log('root')
+                    console.log(root)
+                    const SaleFeedJoin = root.lookupType('SaleFeedJoin');
+
+                    // 创建 SaleFeedJoin 消息对象
+                    const saleFeedJoinMessage = SaleFeedJoin.create({
+                        appid: '730',
+                        currency: 'CNY',
+                        locale: 'zh'
+                    });
+
+                    // 编码为二进制格式
+                    const buffer = SaleFeedJoin.encode(saleFeedJoinMessage).finish();
+                    console.log('发送二进制数据:', buffer);
+
+                    // 发送二进制数据
+                    socket.send(buffer);
+                })
+                .catch(err => {
+                    console.error('加载.proto文件失败', err);
+                });
         };
         socket.onclose = () => {
             console.log('WebSocket closed');
@@ -54,21 +83,30 @@ function connectWebSocket() {
                 }
             } else if (typeof data === 'string') {
                 // 处理文本消息
-                if (data.startsWith("0")) {
-                    socket.send("40");
-                } else if (data.startsWith("40")) {
-                    socket.send("42[\"saleFeedJoin\",{\"appid\":730,\"currency\":\"CNY\",\"locale\":\"zh\"}]");
-                    socket.send("42[\"saleFeedJoin\",{\"appid\":570,\"currency\":\"CNY\",\"locale\":\"zh\"}]");
-                } else if (data.startsWith("2")) {
+                if (data.startsWith("2")) {
                     socket.send("3");
                 } else {
                     console.log(data);
                 }
             }
         };
-    }else{
+    } else {
         console.log('已经连接至WebSocket')
     }
+}
+
+function fetchProtoFile() {
+    // 使用 chrome.runtime.getURL 获取 proto 文件的 URL
+    const protoUrl = chrome.runtime.getURL('assets/SaleFeedJoin.proto');
+    return fetch(protoUrl)
+        .then(response => response.text()) // 获取文件内容
+        .then(text => {
+            return text; // 返回加载的文本
+        })
+        .catch(error => {
+            console.error("加载 proto 文件失败", error);
+            throw error;
+        });
 }
 
 // 发送数据给content-script.js
@@ -100,13 +138,13 @@ function checkActiveTabAndSocket() {
     chrome.tabs.query({}, function (tabs) {
         // 每分钟校验是否打开着skinport/cart页面
         let haveSkinport = false
-        tabs.forEach(tab=>{
-            if (tab.url.includes("skinport.com")){
+        tabs.forEach(tab => {
+            if (tab.url.includes("skinport.com")) {
                 haveSkinport = true
             }
         })
         // 如果没有打开着skinport 把第一个页面打开
-        if (!haveSkinport){
+        if (!haveSkinport) {
             chrome.tabs.sendMessage(tabs[0].id, {action: 'redirectSkinport'});
         }
     });

@@ -1,0 +1,8 @@
+syntax = "proto3";  // 使用proto3语法，proto2语法的功能更全，但proto3是最常见的
+
+// Person消息定义
+message SaleFeedJoin {
+  string appid = 1;  // name字段，类型是string，字段编号为1
+  string currency = 2; // email字段，类型是string，字段编号为2
+  string locale = 3;     // id字段，类型是string，字段编号为3
+}
