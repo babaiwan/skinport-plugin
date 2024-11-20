@@ -1,6 +1,6 @@
 let socket;
-let isConnected = false;  // 跟踪连接状态
-importScripts('./protobuf.min.js'); // Chrome 插件需要用 importScripts 加载外部文件
+importScripts('js/msgpack.min.js')
+console.log('background.js loaded')
 
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     if (message.action === 'saveData') {
@@ -21,37 +21,7 @@ function connectWebSocket() {
         socket = new WebSocket('wss://skinport.com/socket.io/?EIO=4&transport=websocket');
         socket.onopen = () => {
             console.log('WebSocket connected');
-            // 发送消息到 popup.js
             chrome.runtime.sendMessage({text: 'Websocket连接成功', action: 'websocket'});
-
-            // 加载 .proto 文件
-            fetchProtoFile()
-                .then(protoText => {
-                    console.log('protoText:')
-                    console.log(protoText)
-                    // 将 proto 文本解析成 Root
-                    const root = protobuf.Root.fromJSON(protoText);
-                    console.log('root')
-                    console.log(root)
-                    const SaleFeedJoin = root.lookupType('SaleFeedJoin');
-
-                    // 创建 SaleFeedJoin 消息对象
-                    const saleFeedJoinMessage = SaleFeedJoin.create({
-                        appid: '730',
-                        currency: 'CNY',
-                        locale: 'zh'
-                    });
-
-                    // 编码为二进制格式
-                    const buffer = SaleFeedJoin.encode(saleFeedJoinMessage).finish();
-                    console.log('发送二进制数据:', buffer);
-
-                    // 发送二进制数据
-                    socket.send(buffer);
-                })
-                .catch(err => {
-                    console.error('加载.proto文件失败', err);
-                });
         };
         socket.onclose = () => {
             console.log('WebSocket closed');
@@ -64,49 +34,54 @@ function connectWebSocket() {
             const data = event.data;
 
             // 如果消息是二进制数据
-            if (data instanceof ArrayBuffer) {
+            if (data instanceof Blob) {
                 try {
-                    // const decodedMessage = protobuf.SaleFeed.decode(new Uint8Array(data));
-                    console.log('Decoded Protobuf message:', new Uint8Array(data));
-                    debugger
-                    // if (decodedMessage.eventType === "listed") {
-                    //     const sales = decodedMessage.sales;
-                    //
-                    //     // 将消息发送给 content-script.js
-                    //     sendMessageToContentScript({ arr: sales, action: 'listed' });
-                    //
-                    //     // 发送消息给 popup.js
-                    //     chrome.runtime.sendMessage({ sales: sales, action: 'websocket' });
-                    // }
+                    blobToArrayBuffer(data).then(arrayBuffer => {
+                        const decodedMessage = msgpack.decode(new Uint8Array(arrayBuffer)); // 解码为原始对象
+                        console.log(decodedMessage); // 打印解析结果
+                        const dataArray = decodedMessage.data
+                        if (dataArray != undefined && dataArray instanceof Array) {
+                            let dataType = dataArray[0]
+                            switch (dataType) {
+                                case 'steamStatusUpdated':
+                                    socket.send(decodeBase64ToBlob("hKR0eXBlAqRkYXRhkqxzYWxlRmVlZEpvaW6DpWFwcGlkzQLaqGN1cnJlbmN5o0NOWaZsb2NhbGWieminb3B0aW9uc4GoY29tcHJlc3PDo25zcKEv")); // csgo
+                                    socket.send(decodeBase64ToBlob("hKR0eXBlAqRkYXRhkqxzYWxlRmVlZEpvaW6DpWFwcGlkzQI6qGN1cnJlbmN5o0NOWaZsb2NhbGWieminb3B0aW9uc4GoY29tcHJlc3PDo25zcKEv")); // dota2
+                                    break;
+                                case 'saleFeed':
+                                    let dataInfo = dataArray[1]
+                                    if (dataInfo.eventType === "listed") {
+                                        const sales = dataInfo.sales
+                                        // 将消息发送给 content-script.js
+                                        sendMessageToContentScript({arr: sales, action: 'listed'});
+
+                                        // 发送消息给 popup.js
+                                        chrome.runtime.sendMessage({sales: sales, action: 'websocket'});
+                                    } else if (dataInfo.eventType === 'sold') {
+                                        // do nothing
+                                    }
+                                    break;
+                                default:
+                                    break;
+                            }
+
+                        }
+                    })
                 } catch (error) {
                     console.error('[Protobuf Decoding Error]:', error);
                 }
             } else if (typeof data === 'string') {
+                console.log(data)
                 // 处理文本消息
-                if (data.startsWith("2")) {
+                if (data.startsWith("0")) {
+                    socket.send(decodeBase64ToBlob('g6R0eXBlAKRkYXRh1AAAo25zcKEv'))
+                } else if (data.startsWith("2")) {
                     socket.send("3");
-                } else {
-                    console.log(data);
                 }
             }
         };
     } else {
         console.log('已经连接至WebSocket')
     }
-}
-
-function fetchProtoFile() {
-    // 使用 chrome.runtime.getURL 获取 proto 文件的 URL
-    const protoUrl = chrome.runtime.getURL('assets/SaleFeedJoin.proto');
-    return fetch(protoUrl)
-        .then(response => response.text()) // 获取文件内容
-        .then(text => {
-            return text; // 返回加载的文本
-        })
-        .catch(error => {
-            console.error("加载 proto 文件失败", error);
-            throw error;
-        });
 }
 
 // 发送数据给content-script.js
@@ -121,6 +96,36 @@ function sendMessageToContentScript(message) {
             chrome.tabs.sendMessage(tab.id, message);
         });
     });
+}
+
+function blobToArrayBuffer(blob) {
+    return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result); // 成功读取 ArrayBuffer
+        reader.onerror = () => reject(reader.error); // 处理错误
+        reader.readAsArrayBuffer(blob); // 将 Blob 读取为 ArrayBuffer
+    });
+}
+
+// 将 Base64 字符串解码为 Blob
+function decodeBase64ToBlob(base64) {
+    const binaryData = atob(base64); // 解码为普通字符串
+    const byteArray = new Uint8Array(binaryData.length); // 创建字节数组
+    for (let i = 0; i < binaryData.length; i++) {
+        byteArray[i] = binaryData.charCodeAt(i); // 填充字节数组
+    }
+    return new Blob([byteArray]); // 创建 Blob 对象
+}
+
+function base64ToBytes(base64) {
+    // 解码 Base64 为字符串
+    const binaryString = atob(base64);
+    // 创建 Uint8Array
+    const bytes = new Uint8Array(binaryString.length);
+    for (let i = 0; i < binaryString.length; i++) {
+        bytes[i] = binaryString.charCodeAt(i);
+    }
+    return bytes;
 }
 
 function reconnect() {
@@ -151,4 +156,4 @@ function checkActiveTabAndSocket() {
 }
 
 // Periodically check the active tab's URL (every 1 min)
-setInterval(checkActiveTabAndSocket, 1 * 60 * 1000);
+setInterval(checkActiveTabAndSocket, 5 * 60 * 1000);

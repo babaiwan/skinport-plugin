@@ -10,8 +10,10 @@ document.addEventListener('DOMContentLoaded', () => {
     chrome.storage.local.get('savedData', (result) => {
         console.log('load saved Data to popup')
         let response = result.savedData
-        displayPage(response, currentPage);
-        addPaginationControls(response);
+        if (response){
+            displayPage(response, currentPage);
+            addPaginationControls(response);
+        }
     });
 
 
