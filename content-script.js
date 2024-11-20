@@ -47,6 +47,9 @@ chrome.runtime.onMessage.addListener(function (message, sender, sendResponse) {
                 console.log('定期检查,跳转至cart页面.....')
                 window.location.href = "https://skinport.com/zh/cart";
                 break;
+            case "info":
+                console.log(message.data)
+                break;
             default:
                 break;
         }

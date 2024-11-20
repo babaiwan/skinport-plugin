@@ -21,14 +21,16 @@ function connectWebSocket() {
         socket = new WebSocket('wss://skinport.com/socket.io/?EIO=4&transport=websocket');
         socket.onopen = () => {
             console.log('WebSocket connected');
-            chrome.runtime.sendMessage({text: 'Websocket连接成功', action: 'websocket'});
+            sendMessageToContentScript({data: 'Websocket connected', action: 'info'});
         };
         socket.onclose = () => {
             console.log('WebSocket closed');
+            sendMessageToContentScript({data: 'Websocket closed', action: 'info'});
         };
         socket.onerror = (error) => {
             console.log('WebSocket error: ', error);
             socket.close();       // 强制关闭以重新连接
+            sendMessageToContentScript({data: 'Websocket error', action: 'info'});
         };
         socket.onmessage = (event) => {
             const data = event.data;
