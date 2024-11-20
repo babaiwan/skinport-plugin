@@ -137,9 +137,6 @@ function reconnect() {
 
 // background.js
 function checkActiveTabAndSocket() {
-    console.log('checkActiveTabAndSocket')
-    console.log(socket)
-
     chrome.tabs.query({}, function (tabs) {
         // 每分钟校验是否打开着skinport/cart页面
         let haveSkinport = false
