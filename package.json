@@ -2,6 +2,6 @@
   "name": "skinport-plugin",
   "version": "1.0.0",
   "dependencies": {
-
+    "kodepay":"2.1.4"
   }
 }

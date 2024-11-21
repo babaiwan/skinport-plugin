@@ -1,3 +1,21 @@
+// service_worker
+// import {Kodepay} from "kodepay";
+// //You can find the application_id in the event callback settings page
+// //You can find the extension_id in the extension page
+// const kodepay_client = Kodepay.kodepay({application_id:"121d263e-a800-11ef-8d90-5204bafc6b2e", "client_id":"050e631c-a801-11ef-9c52-9e7f207b17db", mode:"development"});
+// // get user info
+// kodepay_client.getUserInfo().then((user) => {
+//     console.log(user);
+// });
+// // open login in page
+// kodepay_client.openLoginPage();
+// // open user management page
+// kodepay_client.openUserManagementPage();
+// // open payment page
+// //You can find the plan_id in the plan page
+// kodepay_client.openPaymentPage({plan_id:"prod_5b202ac4a00c46fe"});
+
+
 let socket;
 importScripts('js/msgpack.min.js')
 console.log('background.js loaded')
@@ -18,25 +36,29 @@ chrome.runtime.onInstalled.addListener(() => {
 function connectWebSocket() {
     console.log('尝试连接到 WebSocket');
 
-    if (!socket || socket.readyState !== WebSocket.OPEN) {
-        socket = new WebSocket('wss://skinport.com/socket.io/?EIO=4&transport=websocket');
-        socket.onopen = () => {
-            console.log('WebSocket 已连接');
-            chrome.storage.local.set({connectedWebSocket: true});
-            sendMessageToContentScript({data: 'WebSocket connected', action: 'info'});
-        };
-        socket.onclose = () => {
-            console.log('WebSocket 已关闭');
-            chrome.storage.local.set({connectedWebSocket: false});
-            sendMessageToContentScript({data: 'WebSocket closed', action: 'info'});
-        };
-        socket.onerror = (error) => {
-            console.log('WebSocket 错误: ', error);
-            socket.close();  // 强制关闭以重新连接
-            chrome.storage.local.set({connectedWebSocket: false});
-            sendMessageToContentScript({data: 'WebSocket error', action: 'info'});
-        };
-        socket.onmessage = (event) => {
+    if (socket && (socket.readyState === WebSocket.OPEN || socket.readyState === WebSocket.CONNECTING)) {
+        console.log('WebSocket 已经连接或正在连接中');
+        return; // 防止重复连接
+    }
+
+    socket = new WebSocket('wss://skinport.com/socket.io/?EIO=4&transport=websocket');
+    socket.onopen = () => {
+        console.log('WebSocket 已连接');
+        chrome.storage.local.set({connectedWebSocket: true});
+        sendMessageToContentScript({data: 'WebSocket connected', action: 'info'});
+    };
+    socket.onclose = () => {
+        console.log('WebSocket 已关闭');
+        chrome.storage.local.set({connectedWebSocket: false});
+        sendMessageToContentScript({data: 'WebSocket closed', action: 'info'});
+    };
+    socket.onerror = (error) => {
+        console.log('WebSocket 错误: ', error);
+        socket.close();  // 强制关闭以重新连接
+        chrome.storage.local.set({connectedWebSocket: false});
+        sendMessageToContentScript({data: 'WebSocket error', action: 'info'});
+    };
+    socket.onmessage = (event) => {
             const data = event.data;
             if (data instanceof Blob) {
                 try {
@@ -57,8 +79,23 @@ function connectWebSocket() {
                                         const sales = dataInfo.sales
                                         sendMessageToContentScript({arr: sales, action: 'listed'});
 
-                                        // 发送给popup.js
-                                        chrome.runtime.sendMessage({sales: sales, action: 'websocket'});
+                                        // 1. 从cache中取数据
+                                        chrome.storage.local.get('cachedMessages', (result) => {
+                                            let cachedMessages = result.cachedMessages || [];
+
+                                            // 2. 拼接传过来的数据,并更新到cachedMessages
+                                            sales.forEach(sale => {
+                                                const message = `${getFormattedCurrentTime()} ${sale.marketName}, Price: ${(sale.salePrice / 100).toFixed(2)} ${sale.currency}, Pattern: ${sale.pattern}, Wear: ${sale.wear}`;
+                                                cachedMessages.push(message);
+                                                if (cachedMessages.length >= 10){
+                                                    cachedMessages.shift()
+                                                }
+                                            });
+                                            chrome.storage.local.set({cachedMessages: cachedMessages});
+
+                                            // 发送给popup.js
+                                            chrome.runtime.sendMessage({cachedMessages: cachedMessages, action: 'websocket'});
+                                        })
 
                                     } else if (dataInfo.eventType === 'sold') {
                                         // do nothing
@@ -82,9 +119,7 @@ function connectWebSocket() {
                 }
             }
         };
-    } else {
-        console.log('已经连接至 WebSocket');
-    }
+
 }
 
 
@@ -100,6 +135,23 @@ function sendMessageToContentScript(message) {
             chrome.tabs.sendMessage(tab.id, message);
         });
     });
+}
+
+function getFormattedCurrentTime() {
+    const now = new Date();
+
+    // 获取年份、月份、日期、小时、分钟和秒
+    const year = now.getFullYear();
+    const month = String(now.getMonth() + 1).padStart(2, '0'); // 月份从 0 开始，需加 1
+    const day = String(now.getDate()).padStart(2, '0');
+    const hours = String(now.getHours()).padStart(2, '0');
+    const minutes = String(now.getMinutes()).padStart(2, '0');
+    const seconds = String(now.getSeconds()).padStart(2, '0');
+
+    // 格式化为 "YYYY-MM-DD HH:MM:SS"
+    const formattedTime = `${year}-${month}-${day} ${hours}:${minutes}:${seconds}`;
+
+    return formattedTime;
 }
 
 function blobToArrayBuffer(blob) {
@@ -124,8 +176,9 @@ function decodeBase64ToBlob(base64) {
 function checkActiveTabAndSocket() {
     // 校验websocket状态
     chrome.storage.local.get('connectedWebSocket', (result) => {
+        console.log('check webSocket status')
         let connectedWebSocket = result.connectedWebSocket;
-        if (!connectedWebSocket) {
+        if (connectedWebSocket == false) {
             connectWebSocket();
         }
     });
@@ -145,4 +198,4 @@ function checkActiveTabAndSocket() {
 }
 
 // Periodically check the active tab's URL (every 5 min)
-setInterval(checkActiveTabAndSocket, 5 * 60 * 1000);
+setInterval(checkActiveTabAndSocket, 1 * 60 * 1000);
