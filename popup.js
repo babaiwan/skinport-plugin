@@ -37,6 +37,8 @@ document.addEventListener('DOMContentLoaded', () => {
         if (response) {
             displayPage(response, currentPage);
             addPaginationControls(response);
+        }else{
+            loadOrderData()
         }
     });
 
@@ -74,23 +76,27 @@ document.addEventListener('DOMContentLoaded', () => {
 
     getOrderDataButton.addEventListener('click', async () => {
         try {
-            const response = await fetch('https://www.hangknife.com/api/base/buff/orderPrice'); // 使用你的接口URL
-            await response.json().then(response => {
-                let dataMap = response.data;
-
-                // 将数据传递到 background.js
-                chrome.runtime.sendMessage({action: 'saveData', data: dataMap});
-
-                // 分页显示数据
-                displayPage(dataMap, currentPage);
-
-                // 添加分页按钮
-                addPaginationControls(dataMap);
-            });
+            loadOrderData()
         } catch (error) {
             console.error('Error fetching data:', error);
         }
     });
+
+    // 求购数据
+    function loadOrderData(){
+        fetch('https://www.hangknife.com/api/base/buff/orderPrice').then(function(response){
+            return response.json()
+        }).then(function (res){
+            // 缓存
+            chrome.storage.local.set({savedData: res.data});
+
+            // 分页显示数据
+            displayPage(res.data, currentPage);
+
+            // 添加分页按钮
+            addPaginationControls(res.data);
+        })
+    }
 
     function displayMessages(cachedMessages) {
         const messageContainer = document.getElementById('messageContainer');

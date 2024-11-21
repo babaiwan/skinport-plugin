@@ -2,14 +2,6 @@ let socket;
 importScripts('js/msgpack.min.js')
 console.log('background.js loaded')
 
-chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
-    if (message.action === 'saveData') {
-        chrome.storage.local.set({savedData: message.data});
-    } else if (message.action === 'connectWebSocket') {
-        connectWebSocket()
-    }
-});
-
 // 监听浏览器启动
 chrome.runtime.onStartup.addListener(() => {
     console.log('浏览器启动，尝试连接到 WebSocket');

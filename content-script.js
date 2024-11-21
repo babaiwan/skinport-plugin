@@ -16,7 +16,7 @@ function loadConfig() {
             console.log('BuyOrder Success Loaded !')
             buyOrder = result.savedData
         } else {
-            console.log(new Date() + '求购数据为空')
+            console.log('求购数据为空')
         }
     });
 
