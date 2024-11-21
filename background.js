@@ -30,15 +30,18 @@ function connectWebSocket() {
         socket = new WebSocket('wss://skinport.com/socket.io/?EIO=4&transport=websocket');
         socket.onopen = () => {
             console.log('WebSocket 已连接');
+            chrome.storage.local.set({connectedWebSocket: true});
             sendMessageToContentScript({data: 'WebSocket connected', action: 'info'});
         };
         socket.onclose = () => {
             console.log('WebSocket 已关闭');
+            chrome.storage.local.set({connectedWebSocket: false});
             sendMessageToContentScript({data: 'WebSocket closed', action: 'info'});
         };
         socket.onerror = (error) => {
             console.log('WebSocket 错误: ', error);
             socket.close();  // 强制关闭以重新连接
+            chrome.storage.local.set({connectedWebSocket: false});
             sendMessageToContentScript({data: 'WebSocket error', action: 'info'});
         };
         socket.onmessage = (event) => {
@@ -61,7 +64,10 @@ function connectWebSocket() {
                                     if (dataInfo.eventType === "listed") {
                                         const sales = dataInfo.sales
                                         sendMessageToContentScript({arr: sales, action: 'listed'});
+
+                                        // 发送给popup.js
                                         chrome.runtime.sendMessage({sales: sales, action: 'websocket'});
+
                                     } else if (dataInfo.eventType === 'sold') {
                                         // do nothing
                                     }
@@ -121,17 +127,6 @@ function decodeBase64ToBlob(base64) {
         byteArray[i] = binaryData.charCodeAt(i); // 填充字节数组
     }
     return new Blob([byteArray]); // 创建 Blob 对象
-}
-
-function base64ToBytes(base64) {
-    // 解码 Base64 为字符串
-    const binaryString = atob(base64);
-    // 创建 Uint8Array
-    const bytes = new Uint8Array(binaryString.length);
-    for (let i = 0; i < binaryString.length; i++) {
-        bytes[i] = binaryString.charCodeAt(i);
-    }
-    return bytes;
 }
 
 function reconnect() {

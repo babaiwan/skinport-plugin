@@ -7,9 +7,29 @@ document.addEventListener('DOMContentLoaded', () => {
     const pageSize = 5; // 每页显示的行数
     const maxPageButtons = 5; // 最大显示的页码按钮数量
 
-    // 恢复消息缓存
-    chrome.storage.local.get('messageCache', (result) => {
-        displayMessages([]);
+    chrome.runtime.onMessage.addListener((message) => {
+        if (message.action === 'websocket') {
+            let cachedMessages = []
+
+            // 1. 从cache中取数据
+            chrome.storage.local.get('messageCache', (result) => {
+                cachedMessages = result.messageCache || [];
+            })
+            // 2. 拼接传过来的数据,并更新到cachedMessages
+            let sales = message.sales
+            sales.forEach(sale => {
+                const message = `${getFormattedCurrentTime()} ${sale.marketName}, Price: ${(sale.salePrice / 100).toFixed(2)} ${sale.currency}, Pattern: ${sale.pattern}, Wear: ${sale.wear}`;
+                cachedMessages.push(message);
+            });
+            chrome.storage.local.set({cachedMessages: cachedMessages});
+
+            displayMessages(cachedMessages);
+        }
+    });
+
+    chrome.storage.local.get('cachedMessages', (result) => {
+        let cachedMessages = result.cachedMessages || [];
+        displayMessages(cachedMessages);
     });
 
     chrome.storage.local.get('savedData', (result) => {
@@ -20,13 +40,21 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     });
 
+    // 显示当前WebScoket连接情况
+    chrome.storage.local.get('connectedWebSocket', (result) => {
+        const connectedWebSocket = result.connectedWebSocket;
+        const websocketText = connectedWebSocket ? '已连接' : '未连接';
+        const webSocketStatusElement = document.getElementById('webSocketStatus');
+        webSocketStatusElement.textContent = `WebSocket 状态: ${websocketText}`;
+    });
+
     // 恢复 switch 开关状态
     chrome.storage.local.get('enableFeature', (data) => {
         const enableFeatureSwitch = document.getElementById('enableFeature');
         enableFeatureSwitch.checked = data.enableFeature || false;
     });
 
-    // 恢复邮箱地址
+    // 渲染邮箱地址
     chrome.storage.local.get('email', (data) => {
         const emailInput = document.getElementById('emailInput');
         emailInput.value = data.email || ''; // 默认值为空
@@ -42,12 +70,6 @@ document.addEventListener('DOMContentLoaded', () => {
     document.getElementById('emailInput').addEventListener('input', (event) => {
         const email = event.target.value;
         chrome.storage.local.set({email: email});
-    });
-
-    chrome.runtime.onMessage.addListener((message) => {
-        if (message.action === 'websocket') {
-            displayMessages(message.sales);
-        }
     });
 
     getOrderDataButton.addEventListener('click', async () => {
@@ -70,60 +92,16 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     });
 
-    function getFormattedCurrentTime() {
-        const now = new Date();
-
-        // 获取年份、月份、日期、小时、分钟和秒
-        const year = now.getFullYear();
-        const month = String(now.getMonth() + 1).padStart(2, '0'); // 月份从 0 开始，需加 1
-        const day = String(now.getDate()).padStart(2, '0');
-        const hours = String(now.getHours()).padStart(2, '0');
-        const minutes = String(now.getMinutes()).padStart(2, '0');
-        const seconds = String(now.getSeconds()).padStart(2, '0');
-
-        // 格式化为 "YYYY-MM-DD HH:MM:SS"
-        const formattedTime = `${year}-${month}-${day} ${hours}:${minutes}:${seconds}`;
-
-        return formattedTime;
-    }
-
-    function displayMessages(sales) {
+    function displayMessages(cachedMessages) {
         const messageContainer = document.getElementById('messageContainer');
-        const currentMessages = messageContainer.getElementsByClassName('message');
 
-        // 获取 缓存的消息
-        chrome.storage.local.get('messageCache', (result) => {
-            let cachedMessages = result.messageCache || [];
-
-            // 添加新消息到缓存
-            sales.forEach(sale => {
-                const message = `${getFormattedCurrentTime()} ${sale.marketName}, Price: ${(sale.salePrice / 100).toFixed(2)} ${sale.currency}, Pattern: ${sale.pattern}, Wear: ${sale.wear}`;
-                cachedMessages.push(message);
-            });
-
-            // 如果缓存超过100条，移除最旧的消息
-            if (cachedMessages.length > 100) {
-                cachedMessages = cachedMessages.slice(-100); // 保留最新的100条
-            }
-
-            // 保存更新后的消息缓存
-            chrome.storage.local.set({messageCache: cachedMessages}, () => {
-                console.log('Updated message cache');
-            });
-
-            // 渲染消息
-            messageContainer.innerHTML = ''; // 清空现有消息
-            cachedMessages.slice(-100).forEach((message, index) => {
-                const messageDiv = document.createElement('div');
-                messageDiv.className = 'message';
-                messageDiv.textContent = message;
-                messageContainer.appendChild(messageDiv);
-
-                // 保持最多显示10条最新的消息
-                if (currentMessages.length >= 100) {
-                    messageContainer.removeChild(currentMessages[0]);
-                }
-            });
+        // 渲染消息
+        messageContainer.innerHTML = ''; // 清空现有消息
+        cachedMessages.forEach((message, index) => {
+            const messageDiv = document.createElement('div');
+            messageDiv.className = 'message';
+            messageDiv.textContent = message;
+            messageContainer.appendChild(messageDiv);
         });
     }
 
@@ -142,6 +120,23 @@ document.addEventListener('DOMContentLoaded', () => {
             `;
             settingsTable.appendChild(row);
         });
+    }
+
+    function getFormattedCurrentTime() {
+        const now = new Date();
+
+        // 获取年份、月份、日期、小时、分钟和秒
+        const year = now.getFullYear();
+        const month = String(now.getMonth() + 1).padStart(2, '0'); // 月份从 0 开始，需加 1
+        const day = String(now.getDate()).padStart(2, '0');
+        const hours = String(now.getHours()).padStart(2, '0');
+        const minutes = String(now.getMinutes()).padStart(2, '0');
+        const seconds = String(now.getSeconds()).padStart(2, '0');
+
+        // 格式化为 "YYYY-MM-DD HH:MM:SS"
+        const formattedTime = `${year}-${month}-${day} ${hours}:${minutes}:${seconds}`;
+
+        return formattedTime;
     }
 
     function addPaginationControls(dataMap) {
