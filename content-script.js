@@ -4,16 +4,29 @@ console.log('content-script js loaded')
 let _csrf = null;
 let buyOrder = null;
 let clickBtn = false;
+let autoBuy = false
 
-// 每次刷新页面，从 chrome.storage.local 中获取数据并处理
-chrome.storage.local.get('savedData', (result) => {
-    if (result.savedData) {
-        console.log('BuyOrder Success Loaded !')
-        buyOrder = result.savedData
-    }else{
-        console.log(new Date()+'求购数据为空')
-    }
-});
+
+function loadConfig() {
+    console.log('load config from storage.')
+
+    // 每次刷新页面，从 chrome.storage.local 中获取数据并处理
+    chrome.storage.local.get('savedData', (result) => {
+        if (result.savedData) {
+            console.log('BuyOrder Success Loaded !')
+            buyOrder = result.savedData
+        } else {
+            console.log(new Date() + '求购数据为空')
+        }
+    });
+
+    chrome.storage.local.get('enableFeature', (data) => {
+        debugger
+        autoBuy = data.enableFeature
+    });
+
+}
+
 
 // 监听来自 background.js 的消息
 chrome.runtime.onMessage.addListener(function (message, sender, sendResponse) {
@@ -25,13 +38,13 @@ chrome.runtime.onMessage.addListener(function (message, sender, sendResponse) {
                 let cartPrice = 0;
                 let arr = []
                 message.arr.forEach(sale => {
-                    if (buyOrder != null){
+                    if (buyOrder != null) {
                         let leastBuyerPrice = buyOrder[sale.marketHashName];
-                        if (leastBuyerPrice != null && sale.salePrice / 100 <= leastBuyerPrice * 0.95){
+                        if (leastBuyerPrice != null && sale.salePrice / 100 <= leastBuyerPrice * 0.95) {
                             cartPrice += sale.salePrice;
                             arr.push(addItemToCart(sale))
                         }
-                    }else{
+                    } else {
                         console.log('BuyOrder is null')
                     }
                 });
@@ -209,9 +222,9 @@ function clickButtonIfAmountEnough() {
 }
 
 function sendAlertEmail() {
-    if (clickBtn){
+    if (clickBtn) {
         return;
-    }else{
+    } else {
         clickBtn = true;
     }
     // 1. 调用cart api 返回结果
@@ -263,6 +276,7 @@ function sendAlertEmail() {
 $(document).ready(function () {
     // 当文档加载完成后执行 判断当前网站是否是 skinport
     if (window.location.hostname === "skinport.com") {
+        loadConfig()
         addObserver()
         reloadCsrfToken()
     }

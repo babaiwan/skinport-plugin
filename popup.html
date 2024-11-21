@@ -120,9 +120,21 @@
     <!-- 消息将动态添加到这里 -->
 </div>
 
-<div style="display: flex;align-items: center">
+<div style="display: flex;align-items: center;margin-top: 12px">
     <button id="getOrderData">重新加载求购数据</button>
-    <div style="margin-left: 12px;color: #aaaaaa;">加载求购数据后,请主动刷新页面</div>
+    <div style="margin-left: 12px;color: #aaaaaa;">重新加载数据后,请主动刷新页面</div>
+
+    <!-- Switch 开关 -->
+    <div style="display: flex;align-items: center;flex: 1;">
+        <div style="display: flex;align-items: center;margin-left: 24px">
+            <label for="enableFeature">自动下单:</label>
+            <input type="checkbox" id="enableFeature">
+        </div>
+        <!-- 输入邮箱地址 -->
+        <div>
+            <input type="text" id="emailInput" placeholder="请输入邮箱地址">
+        </div>
+    </div>
 </div>
 
 
