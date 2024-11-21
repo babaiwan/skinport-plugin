@@ -10,32 +10,39 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     }
 });
 
-// 在扩展启动时连接 WebSocket
-connectWebSocket();
+// 监听浏览器启动
+chrome.runtime.onStartup.addListener(() => {
+    console.log('浏览器启动，尝试连接到 WebSocket');
+    connectWebSocket();
+});
 
+// 监听插件安装或更新
+chrome.runtime.onInstalled.addListener(() => {
+    console.log('插件已安装或更新，尝试连接到 WebSocket');
+    connectWebSocket();
+});
+
+// 连接 WebSocket 的函数
 function connectWebSocket() {
-    console.log('尝试连接到Websocket')
-    chrome.runtime.sendMessage({text: '尝试连接到Websocket', action: 'websocket'});
+    console.log('尝试连接到 WebSocket');
 
     if (!socket || socket.readyState !== WebSocket.OPEN) {
         socket = new WebSocket('wss://skinport.com/socket.io/?EIO=4&transport=websocket');
         socket.onopen = () => {
-            console.log('WebSocket connected');
-            sendMessageToContentScript({data: 'Websocket connected', action: 'info'});
+            console.log('WebSocket 已连接');
+            sendMessageToContentScript({data: 'WebSocket connected', action: 'info'});
         };
         socket.onclose = () => {
-            console.log('WebSocket closed');
-            sendMessageToContentScript({data: 'Websocket closed', action: 'info'});
+            console.log('WebSocket 已关闭');
+            sendMessageToContentScript({data: 'WebSocket closed', action: 'info'});
         };
         socket.onerror = (error) => {
-            console.log('WebSocket error: ', error);
-            socket.close();       // 强制关闭以重新连接
-            sendMessageToContentScript({data: 'Websocket error', action: 'info'});
+            console.log('WebSocket 错误: ', error);
+            socket.close();  // 强制关闭以重新连接
+            sendMessageToContentScript({data: 'WebSocket error', action: 'info'});
         };
         socket.onmessage = (event) => {
             const data = event.data;
-
-            // 如果消息是二进制数据
             if (data instanceof Blob) {
                 try {
                     blobToArrayBuffer(data).then(arrayBuffer => {
@@ -53,10 +60,7 @@ function connectWebSocket() {
                                     let dataInfo = dataArray[1]
                                     if (dataInfo.eventType === "listed") {
                                         const sales = dataInfo.sales
-                                        // 将消息发送给 content-script.js
                                         sendMessageToContentScript({arr: sales, action: 'listed'});
-
-                                        // 发送消息给 popup.js
                                         chrome.runtime.sendMessage({sales: sales, action: 'websocket'});
                                     } else if (dataInfo.eventType === 'sold') {
                                         // do nothing
@@ -69,11 +73,10 @@ function connectWebSocket() {
                         }
                     })
                 } catch (error) {
-                    console.error('[Protobuf Decoding Error]:', error);
+                    console.error('[Protobuf 解码错误]:', error);
                 }
             } else if (typeof data === 'string') {
                 console.log(data)
-                // 处理文本消息
                 if (data.startsWith("0")) {
                     socket.send(decodeBase64ToBlob('g6R0eXBlAKRkYXRh1AAAo25zcKEv'))
                 } else if (data.startsWith("2")) {
@@ -82,9 +85,10 @@ function connectWebSocket() {
             }
         };
     } else {
-        console.log('已经连接至WebSocket')
+        console.log('已经连接至 WebSocket');
     }
 }
+
 
 // 发送数据给content-script.js
 function sendMessageToContentScript(message) {
