@@ -128,30 +128,29 @@ function decodeBase64ToBlob(base64) {
     }
     return new Blob([byteArray]); // 创建 Blob 对象
 }
-
-function reconnect() {
-    setTimeout(() => {
-        console.log('Attempting to reconnect...');
-        connectWebSocket();
-    }, 30 * 1000);  // 每30秒尝试一次
-}
-
 // background.js
 function checkActiveTabAndSocket() {
+    // 校验websocket状态
+    chrome.storage.local.get('connectedWebSocket', (result) => {
+        let connectedWebSocket = result.connectedWebSocket;
+        if (!connectedWebSocket) {
+            connectWebSocket();
+        }
+    });
+
+    // 校验是否打开着skinport/cart页面
     chrome.tabs.query({}, function (tabs) {
-        // 每分钟校验是否打开着skinport/cart页面
         let haveSkinport = false
         tabs.forEach(tab => {
             if (tab.url.includes("skinport.com")) {
                 haveSkinport = true
             }
         })
-        // 如果没有打开着skinport 把第一个页面打开
         if (!haveSkinport) {
             chrome.tabs.sendMessage(tabs[0].id, {action: 'redirectSkinport'});
         }
     });
 }
 
-// Periodically check the active tab's URL (every 1 min)
+// Periodically check the active tab's URL (every 5 min)
 setInterval(checkActiveTabAndSocket, 5 * 60 * 1000);
