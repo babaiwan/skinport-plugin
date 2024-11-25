@@ -40,7 +40,7 @@ chrome.runtime.onMessage.addListener(function (message, sender, sendResponse) {
                 message.arr.forEach(sale => {
                     if (buyOrder != null) {
                         let leastBuyerPrice = buyOrder[sale.marketHashName];
-                        if (leastBuyerPrice != null && leastBuyerPrice >= 5 && sale.salePrice / 100 <= leastBuyerPrice * 0.95) {
+                        if (leastBuyerPrice != null && (leastBuyerPrice * 0.965 > sale.salePrice / 100) && leastBuyerPrice >= 0.5) {
                             cartPrice += sale.salePrice;
                             arr.push(addItemToCart(sale))
                         }
