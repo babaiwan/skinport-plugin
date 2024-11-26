@@ -67,7 +67,7 @@ function connectWebSocket() {
                                     let dataInfo = dataArray[1]
                                     if (dataInfo.eventType === "listed") {
                                         const sales = dataInfo.sales
-                                        // sendMessageToContentScript({arr: sales, action: 'listed'});
+                                        sendMessageToContentScript({arr: sales, action: 'listed'});
 
                                         // 1. 从cache中取数据
                                         chrome.storage.local.get('cachedMessages', (result) => {
