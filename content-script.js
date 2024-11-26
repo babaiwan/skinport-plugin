@@ -4,8 +4,8 @@ console.log('content-script js loaded')
 let _csrf = null;
 let buyOrder = null;
 let clickBtn = false;
-let autoBuy = false
-
+let autoBuy = true
+const cartApi = 'https://skinport.com/api/cart'
 
 function loadConfig() {
     console.log('load config from storage.')
@@ -39,7 +39,7 @@ chrome.runtime.onMessage.addListener(function (message, sender, sendResponse) {
                 message.arr.forEach(sale => {
                     if (buyOrder != null) {
                         let leastBuyerPrice = buyOrder[sale.marketHashName];
-                        if (leastBuyerPrice != null && (leastBuyerPrice * 0.965 > sale.salePrice / 100) && leastBuyerPrice >= 0.5) {
+                        if (leastBuyerPrice != null && leastBuyerPrice >= sale.salePrice / 100) {
                             cartPrice += sale.salePrice;
                             arr.push(addItemToCart(sale))
                         }
@@ -50,6 +50,7 @@ chrome.runtime.onMessage.addListener(function (message, sender, sendResponse) {
 
                 Promise.all(arr).then(responseArr => {
                     // 刷新页面,自动结账
+                    showAutoDisappearPopup(responseArr.length + '件成功添加至购物车!', 10*1000);
                     if (cartPrice >= 1600) {
                         window.location.replace('https://skinport.com/zh/cart');
                     }
@@ -231,7 +232,6 @@ function sendAlertEmail() {
         clickBtn = true;
     }
     // 1. 调用cart api 返回结果
-    const cartApi = 'https://skinport.com/api/cart'
     fetch(cartApi).then(response => {
         if (!response.ok) {
             throw new Error('Network response was not ok');
@@ -256,7 +256,7 @@ function sendAlertEmail() {
                 message: message // 将message参数附加到查询字符串中
             }).toString();
 
-            const apiUrl = 'http://1.94.107.116:8081/hangKnife/test/sendEmail';
+            const apiUrl = 'https://www.hangknife.com/api/test/sendEmail';
             fetch(`${apiUrl}?${params}`).then(response => {
                 if (!response.ok) {
                     throw new Error('Network response was not ok');
@@ -275,12 +275,73 @@ function sendAlertEmail() {
 
 }
 
+// 封装的弹窗方法
+function showAutoDisappearPopup(message, duration = 3000) {
+    // 创建弹窗元素
+    const popup = document.createElement('div');
+    popup.style.position = 'fixed';
+    popup.style.top = '20px';
+    popup.style.right = '20px';
+    popup.style.padding = '10px 20px';
+    popup.style.backgroundColor = '#333';
+    popup.style.color = '#fff';
+    popup.style.borderRadius = '5px';
+    popup.style.fontSize = '16px';
+    popup.style.zIndex = '9999';
+    popup.innerText = message;
+
+    // 将弹窗添加到页面中
+    document.body.appendChild(popup);
+
+    // 在指定的时间后移除弹窗
+    setTimeout(() => {
+        popup.style.transition = 'opacity 0.5s ease-out'; // 淡出效果
+        popup.style.opacity = '0'; // 设置为透明
+        setTimeout(() => {
+            document.body.removeChild(popup); // 从DOM中移除
+        }, 500); // 等待过渡动画完成
+    }, duration); // 默认 3秒后消失，可以传递自定义的消失时间
+}
+
+function initConfig() {
+    // 读取授权码
+    chrome.storage.local.get('savedData', (result) => {
+        let response = result.savedData;
+        if (!response) {
+            chrome.storage.local.get('authCode', (data) => {
+                if (data.authCode){
+                    fetch('https://www.hangknife.com/api/base/buff/orderPrice?authCode'+data.authCode).then(function (response) {
+                        return response.json();
+                    }).then(function (res) {
+                        chrome.storage.local.set({savedData: res.data});
+                        loadConfig()
+                        addObserver()
+                        reloadCsrfToken()
+                    });
+                }else{
+                    showAutoDisappearPopup('授权码未填', 15*1000);
+                }
+            });
+        }
+    });
+}
+
 
 $(document).ready(function () {
-    // 当文档加载完成后执行 判断当前网站是否是 skinport
-    if (window.location.hostname === "skinport.com") {
-        loadConfig()
-        addObserver()
-        reloadCsrfToken()
-    }
+    // 调用cart判断是否已登录
+    fetch(cartApi).then(response => {
+        if (!response.ok) {
+            throw new Error('Network response was not ok');
+        }
+        return response.json(); // 返回一个Promise
+    }).then(json => {
+        if (json.success === false){
+            showAutoDisappearPopup('Skinport插件加载失败:尚未登陆,请登陆后刷新页面!', 10*1000); // 10秒后消失
+        }else{
+            if (window.location.href === "https://skinport.com/zh/cart") {
+                initConfig()
+            }
+            showAutoDisappearPopup('Skinport插件加载成功!', 10*1000);
+        }
+    })
 });

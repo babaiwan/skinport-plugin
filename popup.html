@@ -29,7 +29,7 @@
 
         th, td {
             border: 1px solid #ccc;
-            padding: 12px;
+            padding: 8px;
             text-align: left;
         }
 
@@ -47,13 +47,13 @@
         }
 
         .input-container {
-            width: 700px;
+            width: 100%;
             display: flex;
             justify-content: space-between; /* 设置输入框之间的间隔 */
             margin-bottom: 10px; /* 输入框与表格之间的间隔 */
         }
 
-        input[type="text"] {
+        input {
             flex: 1; /* 使输入框平分可用空间 */
             padding: 8px;
             margin-right: 10px; /* 输入框之间的间隔 */
@@ -61,7 +61,7 @@
             border-radius: 4px;
         }
 
-        input[type="text"]:last-child {
+        input:last-child {
             margin-right: 0; /* 最后一个输入框不需要右边距 */
         }
 
@@ -115,24 +115,22 @@
     </style>
 </head>
 <body>
-<h2 id="webSocketStatus"></h2>
+<h2 id="webSocketStatus" style="margin: 8px 0"></h2>
 <div class="message-container" id="messageContainer">
     <!-- 消息将动态添加到这里 -->
 </div>
 
-<div style="display: flex;align-items: center;margin-top: 12px">
-    <button id="getOrderData">重新加载求购数据</button>
-    <div style="margin-left: 12px;color: #aaaaaa;">重新加载数据后,请主动刷新页面</div>
-
+<div style="display: flex;align-items: center;margin-top: 12px;margin-bottom: 12px">
     <!-- Switch 开关 -->
     <div style="display: flex;align-items: center;flex: 1;">
-        <div style="display: flex;align-items: center;margin-left: 24px">
-            <label for="enableFeature">自动下单:</label>
-            <input type="checkbox" id="enableFeature">
-        </div>
         <!-- 输入邮箱地址 -->
         <div>
-            <input type="text" id="emailInput" placeholder="请输入邮箱地址">
+            <input type="password" id="authCodeInput" placeholder="必填:请输入授权码" required>
+            <input type="text" id="emailInput" placeholder="选填:请输入邮箱地址">
+        </div>
+        <div style="display: flex;align-items: center;margin-left: 12px">
+            <label for="enableFeature">是否自动下单:</label>
+            <input type="checkbox" id="enableFeature" checked>
         </div>
     </div>
 </div>
@@ -142,12 +140,17 @@
         <!-- 添加搜索框 -->
         <input type="text" id="searchInput" placeholder="搜索 MarketHashName...">
         <button id="searchButton">搜索</button>
+        <div style="display: flex;align-items: center;margin-left: 12px;">
+            <button id="getOrderData">加载求购数据</button>
+            <div style="margin-left: 12px;color: #aaaaaa;">加载数据后,请主动刷新页面</div>
+        </div>
+
     </div>
     <table id="settingsTable">
         <thead>
         <tr>
             <th>MarketHashName</th>
-            <th>最高求购价</th>
+            <th>告警价格</th>
             <th>操作</th>
         </tr>
         </thead>

@@ -5,7 +5,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     let allSavedData = {};  // 存储所有的数据，以便在搜索时进行过滤
     let currentPage = 1;
-    const pageSize = 5;
+    const pageSize = 4;
     const maxPageButtons = 5;
 
 
@@ -39,12 +39,17 @@ document.addEventListener('DOMContentLoaded', () => {
 
     chrome.storage.local.get('enableFeature', (data) => {
         const enableFeatureSwitch = document.getElementById('enableFeature');
-        enableFeatureSwitch.checked = data.enableFeature || false;
+        enableFeatureSwitch.checked = data.enableFeature || true;
     });
 
     chrome.storage.local.get('email', (data) => {
         const emailInput = document.getElementById('emailInput');
         emailInput.value = data.email || '';
+    });
+
+    chrome.storage.local.get('authCode', (data) => {
+        const authCodeInput = document.getElementById('authCodeInput');
+        authCodeInput.value = data.authCode || '';
     });
 
     document.getElementById('enableFeature').addEventListener('change', (event) => {
@@ -55,6 +60,11 @@ document.addEventListener('DOMContentLoaded', () => {
     document.getElementById('emailInput').addEventListener('input', (event) => {
         const email = event.target.value;
         chrome.storage.local.set({email: email});
+    });
+
+    document.getElementById('authCodeInput').addEventListener('input', (event) => {
+        const authCode = event.target.value;
+        chrome.storage.local.set({authCode: authCode});
     });
 
     // 监听搜索按钮点击事件
@@ -85,13 +95,22 @@ document.addEventListener('DOMContentLoaded', () => {
     });
 
     function loadOrderData() {
-        fetch('https://www.hangknife.com/api/base/buff/orderPrice').then(function (response) {
-            return response.json();
-        }).then(function (res) {
-            allSavedData = res.data; // 存储所有的数据
-            chrome.storage.local.set({savedData: res.data});
-            displayPage(res.data, currentPage);
-            addPaginationControls(res.data);
+
+        chrome.storage.local.get('authCode', (data) => {
+            if (data.authCode){
+                fetch('https://www.hangknife.com/api/base/buff/orderPrice?authCode'+data.authCode).then(function (response) {
+                    return response.json();
+                }).then(function (res) {
+
+                    allSavedData = res.data; // 存储所有的数据
+                    chrome.storage.local.set({savedData: res.data});
+                    displayPage(res.data, currentPage);
+                    addPaginationControls(res.data);
+                });
+            }else{
+                settingsTable.innerHTML = '获取求购数据失败,请联系开发人员索要授权码';
+                showAutoDisappearPopup('授权码未填', 15*1000);
+            }
         });
     }
 

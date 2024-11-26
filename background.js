@@ -1,21 +1,3 @@
-// service_worker
-// import {Kodepay} from "kodepay";
-// //You can find the application_id in the event callback settings page
-// //You can find the extension_id in the extension page
-// const kodepay_client = Kodepay.kodepay({application_id:"121d263e-a800-11ef-8d90-5204bafc6b2e", "client_id":"050e631c-a801-11ef-9c52-9e7f207b17db", mode:"development"});
-// // get user info
-// kodepay_client.getUserInfo().then((user) => {
-//     console.log(user);
-// });
-// // open login in page
-// kodepay_client.openLoginPage();
-// // open user management page
-// kodepay_client.openUserManagementPage();
-// // open payment page
-// //You can find the plan_id in the plan page
-// kodepay_client.openPaymentPage({plan_id:"prod_5b202ac4a00c46fe"});
-
-
 let socket;
 importScripts('js/msgpack.min.js')
 console.log('background.js loaded')
@@ -30,6 +12,14 @@ chrome.runtime.onStartup.addListener(() => {
 chrome.runtime.onInstalled.addListener(() => {
     console.log('插件已安装或更新，尝试连接到 WebSocket');
     connectWebSocket();
+
+    // 获取所有打开的标签页并刷新当前标签页
+    chrome.tabs.query({}, (tabs) => {
+        if (tabs.length > 0) {
+            const targetUrl = 'https://skinport.com/zh/cart';  // 设置重定向的目标 URL
+            chrome.tabs.update(tabs[0].id, { url: targetUrl })
+        }
+    });
 });
 
 // 连接 WebSocket 的函数
@@ -77,7 +67,7 @@ function connectWebSocket() {
                                     let dataInfo = dataArray[1]
                                     if (dataInfo.eventType === "listed") {
                                         const sales = dataInfo.sales
-                                        sendMessageToContentScript({arr: sales, action: 'listed'});
+                                        // sendMessageToContentScript({arr: sales, action: 'listed'});
 
                                         // 1. 从cache中取数据
                                         chrome.storage.local.get('cachedMessages', (result) => {
