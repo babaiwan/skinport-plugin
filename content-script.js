@@ -92,6 +92,10 @@ function addItemToCart(sale) {
 function addObserver() {
     console.log('添加监听函数')
     try {
+        if (!autoBuy) {
+            return
+        }
+
         // 创建一个观察器实例并传入回调函数
         const observer = new MutationObserver(function (mutationsList, observer) {
             for (var mutation of mutationsList) {
