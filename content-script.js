@@ -21,7 +21,6 @@ function loadConfig() {
     });
 
     chrome.storage.local.get('enableFeature', (data) => {
-        debugger
         autoBuy = data.enableFeature
     });
 
