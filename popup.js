@@ -3,9 +3,11 @@ document.addEventListener('DOMContentLoaded', () => {
     const getOrderDataButton = document.getElementById('getOrderData');
     const pageContainer = document.getElementById("pageContainer");
 
+    let allSavedData = {};  // 存储所有的数据，以便在搜索时进行过滤
     let currentPage = 1;
-    const pageSize = 5; // 每页显示的行数
-    const maxPageButtons = 5; // 最大显示的页码按钮数量
+    const pageSize = 5;
+    const maxPageButtons = 5;
+
 
     chrome.runtime.onMessage.addListener((message) => {
         if (message.action === 'websocket') {
@@ -23,12 +25,11 @@ document.addEventListener('DOMContentLoaded', () => {
         if (response) {
             displayPage(response, currentPage);
             addPaginationControls(response);
-        }else{
-            loadOrderData()
+        } else {
+            loadOrderData();
         }
     });
 
-    // 显示当前WebScoket连接情况
     chrome.storage.local.get('connectedWebSocket', (result) => {
         const connectedWebSocket = result.connectedWebSocket;
         const websocketText = connectedWebSocket ? '已连接' : '未连接';
@@ -36,73 +37,76 @@ document.addEventListener('DOMContentLoaded', () => {
         webSocketStatusElement.textContent = `WebSocket 状态: ${websocketText}`;
     });
 
-    // 恢复 switch 开关状态
     chrome.storage.local.get('enableFeature', (data) => {
         const enableFeatureSwitch = document.getElementById('enableFeature');
         enableFeatureSwitch.checked = data.enableFeature || false;
     });
 
-    // 渲染邮箱地址
     chrome.storage.local.get('email', (data) => {
         const emailInput = document.getElementById('emailInput');
-        emailInput.value = data.email || ''; // 默认值为空
+        emailInput.value = data.email || '';
     });
 
-    // 监听 switch 开关的变化
     document.getElementById('enableFeature').addEventListener('change', (event) => {
         const enableFeature = event.target.checked;
         chrome.storage.local.set({enableFeature: enableFeature});
     });
 
-    // 监听邮箱地址输入框的变化
     document.getElementById('emailInput').addEventListener('input', (event) => {
         const email = event.target.value;
         chrome.storage.local.set({email: email});
     });
 
+    // 监听搜索按钮点击事件
+    document.getElementById('searchButton').addEventListener('click', () => {
+        const searchTerm = document.getElementById('searchInput').value.trim().toLowerCase(); // 获取用户输入的搜索关键词
+
+        if (searchTerm) {
+            const filteredData = Object.entries(allSavedData).filter(([key, value]) => {
+                return key.toLowerCase().includes(searchTerm); // 根据键进行搜索（忽略大小写）
+            });
+
+            const filteredDataMap = Object.fromEntries(filteredData); // 转回对象格式
+            displayPage(filteredDataMap, 1); // 显示第一页的结果
+            addPaginationControls(filteredDataMap); // 更新分页
+        } else {
+            displayPage(allSavedData, 1); // 如果搜索框为空，则显示所有数据
+            addPaginationControls(allSavedData);
+        }
+    });
+
+
     getOrderDataButton.addEventListener('click', async () => {
         try {
-            loadOrderData()
+            loadOrderData();
         } catch (error) {
             console.error('Error fetching data:', error);
         }
     });
 
-    // 求购数据
-    function loadOrderData(){
-        fetch('https://www.hangknife.com/api/base/buff/orderPrice').then(function(response){
-            return response.json()
-        }).then(function (res){
-            // 缓存
+    function loadOrderData() {
+        fetch('https://www.hangknife.com/api/base/buff/orderPrice').then(function (response) {
+            return response.json();
+        }).then(function (res) {
+            allSavedData = res.data; // 存储所有的数据
             chrome.storage.local.set({savedData: res.data});
-
-            // 分页显示数据
             displayPage(res.data, currentPage);
-
-            // 添加分页按钮
             addPaginationControls(res.data);
-        })
+        });
     }
 
     function displayMessages(cachedMessages) {
         const messageContainer = document.getElementById('messageContainer');
-        const currentMessages = messageContainer.getElementsByClassName('message');
-
-        cachedMessages.forEach((message, index) => {
+        cachedMessages.forEach((message) => {
             const messageDiv = document.createElement('div');
             messageDiv.className = 'message';
             messageDiv.textContent = message;
             messageContainer.appendChild(messageDiv);
-
-            // 保持最多显示100条最新的消息
-            if (currentMessages.length >= 10) {
-                messageContainer.removeChild(currentMessages[0]);
-            }
         });
     }
 
     function displayPage(dataMap, page) {
-        settingsTable.innerHTML = ''; // 清空现有数据
+        settingsTable.innerHTML = '';
         const entries = Object.entries(dataMap);
         const start = (page - 1) * pageSize;
         const end = start + pageSize;
@@ -110,11 +114,81 @@ document.addEventListener('DOMContentLoaded', () => {
 
         pageEntries.forEach(([key, value]) => {
             const row = document.createElement('tr');
+
             row.innerHTML = `
-                <td>${key}</td>
-                <td>${value}</td>
-            `;
+            <td class="marketHashName">${key}</td>
+            <td class="price">${value}</td>
+            <td>
+                <button class="editBtn">编辑</button>
+                <button class="saveBtn" style="display: none;">保存</button>
+                <button class="deleteBtn">删除</button>
+            </td>
+        `;
+
+            const editButton = row.querySelector('.editBtn');
+            const saveButton = row.querySelector('.saveBtn');
+            const priceCell = row.querySelector('.price');
+            const marketHashNameCell = row.querySelector('.marketHashName');
+
+            // 编辑按钮点击事件
+            editButton.addEventListener('click', () => {
+                const currentPrice = priceCell.textContent;
+
+                // 显示输入框来编辑价格
+                priceCell.innerHTML = `<input type="text" value="${currentPrice}">`;
+
+                // 隐藏编辑按钮，显示保存按钮
+                editButton.style.display = 'none';
+                saveButton.style.display = 'inline-block'; // 显示保存按钮
+            });
+
+            // 保存按钮点击事件
+            saveButton.addEventListener('click', () => {
+                const newPrice = priceCell.querySelector('input').value;
+
+                // 更新价格单元格的内容
+                priceCell.textContent = newPrice;
+
+                const marketHashName = marketHashNameCell.textContent
+
+                // 更新保存的数据
+                updateSavedData(marketHashName, newPrice);
+
+                dataMap[marketHashName] = newPrice
+
+                // 隐藏保存按钮，显示编辑按钮
+                editButton.style.display = 'inline-block';
+                saveButton.style.display = 'none';
+
+                addPaginationControls(dataMap); // 更新分页
+            });
+
+            // 删除按钮点击事件
+            row.querySelector('.deleteBtn').addEventListener('click', () => {
+                const marketHashName = row.querySelector('.marketHashName').textContent;
+                settingsTable.removeChild(row);
+                deleteSavedData(marketHashName);
+            });
+
             settingsTable.appendChild(row);
+        });
+    }
+
+    function updateSavedData(marketHashName, price) {
+        chrome.storage.local.get('savedData', (result) => {
+            let savedData = result.savedData || {};
+            savedData[marketHashName] = price;
+            allSavedData = savedData
+            chrome.storage.local.set({savedData: savedData});
+        });
+    }
+
+    function deleteSavedData(marketHashName) {
+        chrome.storage.local.get('savedData', (result) => {
+            let savedData = result.savedData || {};
+            delete savedData[marketHashName];
+            delete allSavedData[marketHashName]
+            chrome.storage.local.set({savedData: savedData});
         });
     }
 
@@ -122,9 +196,8 @@ document.addEventListener('DOMContentLoaded', () => {
         const totalPages = Math.ceil(Object.keys(dataMap).length / pageSize);
         const paginationContainer = document.createElement('div');
         paginationContainer.className = 'pagination';
-        paginationContainer.innerHTML = ''; // 清空现有分页
+        paginationContainer.innerHTML = '';
 
-        // 创建 "上一页" 按钮
         const prevButton = document.createElement('button');
         prevButton.textContent = '上一页';
         prevButton.disabled = currentPage === 1;
@@ -137,7 +210,6 @@ document.addEventListener('DOMContentLoaded', () => {
         });
         paginationContainer.appendChild(prevButton);
 
-        // 添加页码按钮
         const startPage = Math.max(1, currentPage - Math.floor(maxPageButtons / 2));
         const endPage = Math.min(totalPages, startPage + maxPageButtons - 1);
 
@@ -153,7 +225,6 @@ document.addEventListener('DOMContentLoaded', () => {
             paginationContainer.appendChild(button);
         }
 
-        // 创建 "下一页" 按钮
         const nextButton = document.createElement('button');
         nextButton.textContent = '下一页';
         nextButton.disabled = currentPage === totalPages;
@@ -166,7 +237,6 @@ document.addEventListener('DOMContentLoaded', () => {
         });
         paginationContainer.appendChild(nextButton);
 
-        // 清空旧的分页按钮并添加新的分页容器
         pageContainer.innerHTML = '';
         pageContainer.appendChild(paginationContainer);
     }
