@@ -75,7 +75,7 @@ function connectWebSocket() {
 
                                             // 2. 拼接传过来的数据,并更新到cachedMessages
                                             sales.forEach(sale => {
-                                                const message = `${getFormattedCurrentTime()} ${sale.marketName}, Price: ${(sale.salePrice / 100).toFixed(2)} ${sale.currency}, Pattern: ${sale.pattern}, Wear: ${sale.wear}`;
+                                                const message = `${getFormattedCurrentTime()} ${sale.marketName}, Price: ${(sale.salePrice / 100).toFixed(2)} ${sale.currency} ${sale.pattern == null ? '':', Pattern: ' + sale.pattern} ${sale.wear == null ? '':', Wear: ' + sale.wear}`;
                                                 cachedMessages.push(message);
                                                 if (cachedMessages.length >= 10){
                                                     cachedMessages.shift()

@@ -98,7 +98,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
         chrome.storage.local.get('authCode', (data) => {
             if (data.authCode){
-                fetch('https://www.hangknife.com/api/base/buff/orderPrice?authCode'+data.authCode).then(function (response) {
+                fetch('https://www.hangknife.com/api/base/buff/orderPrice?authCode='+data.authCode).then(function (response) {
                     return response.json();
                 }).then(function (res) {
 
