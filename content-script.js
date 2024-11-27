@@ -306,7 +306,6 @@ function initConfig() {
                         buyOrder = res.data
                         chrome.storage.local.set({savedData: res.data});
                         addObserver()
-                        reloadCsrfToken()
                     });
                 }
             });
@@ -318,6 +317,7 @@ function initConfig() {
 
 
 $(document).ready(function () {
+    reloadCsrfToken()
     // 调用cart判断是否已登录
     fetch(cartApi).then(response => {
         if (!response.ok) {
