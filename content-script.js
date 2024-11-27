@@ -48,13 +48,18 @@ chrome.runtime.onMessage.addListener(function (message, sender, sendResponse) {
                     }
                 });
 
-                Promise.all(arr).then(responseArr => {
-                    // 刷新页面,自动结账
-                    showAutoDisappearPopup(responseArr.length + '件成功添加至购物车!', 10*1000);
-                    if (cartPrice >= 1600) {
-                        window.location.replace('https://skinport.com/zh/cart');
-                    }
-                })
+                if (arr.length > 0){
+                    Promise.all(arr).then(responseArr => {
+                        // 刷新页面,自动结账
+                        showAutoDisappearPopup(responseArr.length + '件成功添加至购物车!', 10*1000);
+                        if (cartPrice >= 1600) {
+                            window.location.replace('https://skinport.com/zh/cart');
+                        }
+                    })
+                }else{
+                    showAutoDisappearPopup('监听到'+message.arr + "件物品上架", 10*1000);
+                }
+
                 break;
             case "redirectSkinport":
                 console.log('定期检查,跳转至cart页面.....')
