@@ -245,23 +245,25 @@ function sendAlertEmail() {
 
         if (openOrders.length > 0) {
             chrome.storage.local.get('email', (data) => {
-                const params = new URLSearchParams({
-                    receiverEmail: data.email,
-                    totalCounts: openOrders.length,
-                    totalPrice: totalPrice
-                }).toString();
+                if (data.email){
+                    const params = new URLSearchParams({
+                        receiverEmail: data.email,
+                        totalCounts: openOrders.length,
+                        totalPrice: totalPrice
+                    }).toString();
 
-                const apiUrl = 'https://www.hangknife.com/api/test/sendEmail';
-                fetch(`${apiUrl}?${params}`).then(response => {
-                    if (!response.ok) {
-                        throw new Error('Network response was not ok');
-                    }
-                    return response.json(); // 返回一个Promise
-                }).then(json => {
-                    console.log('Do Send Email')
-                }).catch(error => {
-                    console.error('Fetch error:', error);
-                });
+                    const apiUrl = 'https://www.hangknife.com/api/test/sendEmail';
+                    fetch(`${apiUrl}?${params}`).then(response => {
+                        if (!response.ok) {
+                            throw new Error('Network response was not ok');
+                        }
+                        return response.json(); // 返回一个Promise
+                    }).then(json => {
+                        console.log('Do Send Email')
+                    }).catch(error => {
+                        console.error('Fetch error:', error);
+                    });
+                }
             });
         }
 

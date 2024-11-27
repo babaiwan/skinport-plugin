@@ -1,0 +1,41 @@
+{
+  "manifest_version": 3,
+  "name": "Skinport-plugin",
+  "version": "1.0.0",
+  "description": "Skinport-plugin",
+  "action": {
+    "default_popup": "popup.html",
+    "default_icon": {
+      "48": "icon.png",
+      "128": "icon.png"
+    }
+  },
+  "background": {
+    "service_worker": "background.js"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "<all_urls>"
+      ],
+      "js": [
+        "./js/jquery-1.8.2.min.js",
+        "content-script.js"
+      ],
+      "run_at": "document_start"
+    }
+  ],
+  "permissions": [
+    "contextMenus",
+    "tabs",
+    "activeTab",
+    "notifications",
+    "scripting",
+    "storage",
+    "scripting",
+    "alarms"
+  ],
+  "host_permissions": [
+    "https://skinport.com/*"
+  ]
+}
