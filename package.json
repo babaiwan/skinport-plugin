@@ -1,5 +1,11 @@
 {
   "name": "skinport-plugin",
   "version": "1.0.0",
-  "dependencies": {}
+  "dependencies": {},
+  "devDependencies": {
+    "terser": "^5.36.0"
+  },
+  "scripts": {
+    "build": "terser background.js -o dist/background.js && terser content-script.js -o dist/content-script.js"
+  }
 }
