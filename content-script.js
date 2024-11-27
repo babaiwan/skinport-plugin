@@ -4,7 +4,8 @@ console.log('content-script js loaded')
 let _csrf = null;
 let buyOrder = null;
 let clickBtn = false;
-let autoBuy = true
+let autoBuy = true;
+let profitRate = 1
 const cartApi = 'https://skinport.com/api/cart'
 
 
@@ -224,19 +225,26 @@ function sendAlertEmail() {
         }
         return response.json(); // 返回一个Promise
     }).then(json => {
-        const extractedData = json.result.cart.map(item => {
-            return {
-                marketHashName: item.marketHashName,
-                marketName: item.marketName,
-                salePrice: item.salePrice
-            };
-        });
+        // {
+        //   "cart": [],
+        //   "openOrders": [
+        //     {
+        //       "id": 7386740,
+        //       "currency": "CNY",
+        //       "price": 220377,
+        //       "sales": 1,
+        //       "createdAt": "2024-11-27T11:35:12.864Z"
+        //     }
+        //   ]
+        // }
+        let totalPrice = 0;
+        let openOrders = json.result.openOrders;
+        for (let order of openOrders){
+            totalPrice += order.price / 100
+        }
 
-        if (extractedData.length > 0) {
-            let message = "";
-            for (let item of extractedData) {
-                message += "\n" + item.marketName + " :" + (item.salePrice / 100).toFixed(2)
-            }
+        if (openOrders.length > 0) {
+            let message = "购物车中有 "+openOrders.length + " 个订单待付款" + ",总价值:"+totalPrice;
             // 构造查询参数
             const params = new URLSearchParams({
                 message: message // 将message参数附加到查询字符串中
@@ -342,6 +350,6 @@ $(document).ready(function () {
     })
 
     reloadCsrfToken()
-    addObserver()
+    // addObserver()
 
 });
