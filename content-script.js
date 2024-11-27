@@ -7,25 +7,6 @@ let clickBtn = false;
 let autoBuy = true
 const cartApi = 'https://skinport.com/api/cart'
 
-function loadConfig() {
-    console.log('load config from storage.')
-
-    // 每次刷新页面，从 chrome.storage.local 中获取数据并处理
-    chrome.storage.local.get('savedData', (result) => {
-        if (result.savedData) {
-            console.log('BuyOrder Success Loaded !')
-            buyOrder = result.savedData
-        } else {
-            console.log('求购数据为空')
-        }
-    });
-
-    chrome.storage.local.get('enableFeature', (data) => {
-        autoBuy = data.enableFeature
-    });
-
-}
-
 
 // 监听来自 background.js 的消息
 chrome.runtime.onMessage.addListener(function (message, sender, sendResponse) {
@@ -57,7 +38,7 @@ chrome.runtime.onMessage.addListener(function (message, sender, sendResponse) {
                         }
                     })
                 }else{
-                    showAutoDisappearPopup('监听到'+message.arr + "件物品上架", 10*1000);
+                    showAutoDisappearPopup('监听到 '+message.arr.length + " 件物品上架", 10*1000);
                 }
 
                 break;
@@ -309,6 +290,10 @@ function showAutoDisappearPopup(message, duration = 3000) {
 }
 
 function initConfig() {
+    chrome.storage.local.get('enableFeature', (data) => {
+        autoBuy = data.enableFeature || true
+    });
+
     // 读取授权码
     chrome.storage.local.get('savedData', (result) => {
         let response = result.savedData;
@@ -318,16 +303,15 @@ function initConfig() {
                     fetch('https://www.hangknife.com/api/base/buff/orderPrice?authCode='+data.authCode).then(function (response) {
                         return response.json();
                     }).then(function (res) {
-                        debugger
+                        buyOrder = res.data
                         chrome.storage.local.set({savedData: res.data});
-                        loadConfig()
                         addObserver()
                         reloadCsrfToken()
                     });
-                }else{
-                    showAutoDisappearPopup('授权码未填', 15*1000);
                 }
             });
+        }else{
+            buyOrder = response
         }
     });
 }
@@ -344,10 +328,17 @@ $(document).ready(function () {
         if (json.success === false){
             showAutoDisappearPopup('Skinport插件加载失败:尚未登陆,请登陆后刷新页面!', 10*1000); // 10秒后消失
         }else{
-            if (window.location.href === "https://skinport.com/zh/cart") {
-                initConfig()
-            }
-            showAutoDisappearPopup('Skinport插件加载成功!', 10*1000);
+            // 校验是否填写了授权码
+            chrome.storage.local.get('authCode', (data) => {
+                if (data.authCode) {
+                    showAutoDisappearPopup('Skinport插件加载成功!', 10*1000);
+                    if (window.location.href === "https://skinport.com/zh/cart") {
+                        initConfig()
+                    }
+                }else{
+                    showAutoDisappearPopup('Skinport插件加载失败,授权码未填!', 10*1000);
+                }
+            })
         }
     })
 });

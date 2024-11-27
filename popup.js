@@ -95,21 +95,23 @@ document.addEventListener('DOMContentLoaded', () => {
     });
 
     function loadOrderData() {
-
         chrome.storage.local.get('authCode', (data) => {
             if (data.authCode){
                 fetch('https://www.hangknife.com/api/base/buff/orderPrice?authCode='+data.authCode).then(function (response) {
                     return response.json();
                 }).then(function (res) {
-
                     allSavedData = res.data; // 存储所有的数据
                     chrome.storage.local.set({savedData: res.data});
                     displayPage(res.data, currentPage);
                     addPaginationControls(res.data);
+
+                    chrome.tabs.query({}, (tabs) => {
+                        const targetUrl = 'https://skinport.com/zh/cart';  // 设置重定向的目标 URL
+                        chrome.tabs.update(tabs[0].id, { url: targetUrl })
+                    });
                 });
             }else{
                 settingsTable.innerHTML = '获取求购数据失败,请联系开发人员索要授权码';
-                showAutoDisappearPopup('授权码未填', 15*1000);
             }
         });
     }

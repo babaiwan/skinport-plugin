@@ -15,10 +15,8 @@ chrome.runtime.onInstalled.addListener(() => {
 
     // 获取所有打开的标签页并刷新当前标签页
     chrome.tabs.query({}, (tabs) => {
-        if (tabs.length > 0) {
-            const targetUrl = 'https://skinport.com/zh/cart';  // 设置重定向的目标 URL
-            chrome.tabs.update(tabs[0].id, { url: targetUrl })
-        }
+        const targetUrl = 'https://skinport.com/zh/cart';  // 设置重定向的目标 URL
+        chrome.tabs.update(tabs[0].id, { url: targetUrl })
     });
 });
 
@@ -164,6 +162,7 @@ function decodeBase64ToBlob(base64) {
 }
 // background.js
 function checkActiveTabAndSocket() {
+    console.log('check websocket status')
     // 校验websocket状态
     chrome.storage.local.get('connectedWebSocket', (result) => {
         console.log('check webSocket status')
@@ -187,5 +186,15 @@ function checkActiveTabAndSocket() {
     });
 }
 
-// Periodically check the active tab's URL (every 5 min)
-setInterval(checkActiveTabAndSocket, 1 * 60 * 1000);
+// 在 background.js 中
+chrome.alarms.create('webSocketStatusCheck', {
+    periodInMinutes: 5, // 每5分钟执行一次
+});
+
+// 监听定时器触发
+chrome.alarms.onAlarm.addListener((alarm) => {
+    if (alarm.name === 'webSocketStatusCheck') {
+        // 检查 WebSocket 状态
+        checkActiveTabAndSocket();
+    }
+});
