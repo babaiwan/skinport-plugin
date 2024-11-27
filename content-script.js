@@ -355,6 +355,6 @@ $(document).ready(function () {
     })
 
     reloadCsrfToken()
-    // addObserver()
+    addObserver()
 
 });
