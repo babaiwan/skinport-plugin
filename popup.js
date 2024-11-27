@@ -100,17 +100,22 @@ document.addEventListener('DOMContentLoaded', () => {
                 fetch('https://www.hangknife.com/api/base/buff/orderPrice?authCode='+data.authCode).then(function (response) {
                     return response.json();
                 }).then(function (res) {
-                    allSavedData = res.data; // 存储所有的数据
-                    chrome.storage.local.set({savedData: res.data});
-                    displayPage(res.data, currentPage);
-                    addPaginationControls(res.data);
+                    if (res.flag == 'T'){
+                        allSavedData = res.data; // 存储所有的数据
+                        chrome.storage.local.set({savedData: res.data});
+                        displayPage(res.data, currentPage);
+                        addPaginationControls(res.data);
 
-                    chrome.tabs.query({}, (tabs) => {
-                        const targetUrl = 'https://skinport.com/zh/cart';  // 设置重定向的目标 URL
-                        chrome.tabs.update(tabs[0].id, { url: targetUrl })
-                    });
+                        chrome.tabs.query({}, (tabs) => {
+                            const targetUrl = 'https://skinport.com/zh/cart';  // 设置重定向的目标 URL
+                            chrome.tabs.update(tabs[0].id, { url: targetUrl })
+                        });
+                    }else{
+                        showAutoDisappearPopup("无效的授权码!",3 * 1000)
+                    }
                 });
             }else{
+                showAutoDisappearPopup("授权码必填!",3 * 1000)
                 settingsTable.innerHTML = '获取求购数据失败,请联系开发人员索要授权码';
             }
         });
@@ -264,5 +269,32 @@ document.addEventListener('DOMContentLoaded', () => {
 
     function updatePaginationControls(dataMap) {
         addPaginationControls(dataMap);
+    }
+
+    function showAutoDisappearPopup(message, duration = 3000) {
+        // 创建弹窗元素
+        const popup = document.createElement('div');
+        popup.style.position = 'fixed';
+        popup.style.top = '20px';
+        popup.style.left = '20px';
+        popup.style.padding = '10px 20px';
+        popup.style.backgroundColor = '#333';
+        popup.style.color = '#fff';
+        popup.style.borderRadius = '5px';
+        popup.style.fontSize = '16px';
+        popup.style.zIndex = '9999';
+        popup.innerText = message;
+
+        // 将弹窗添加到页面中
+        document.body.appendChild(popup);
+
+        // 在指定的时间后移除弹窗
+        setTimeout(() => {
+            popup.style.transition = 'opacity 0.5s ease-out'; // 淡出效果
+            popup.style.opacity = '0'; // 设置为透明
+            setTimeout(() => {
+                document.body.removeChild(popup); // 从DOM中移除
+            }, 500); // 等待过渡动画完成
+        }, duration); // 默认 3秒后消失，可以传递自定义的消失时间
     }
 });
