@@ -3,10 +3,51 @@ document.addEventListener('DOMContentLoaded', () => {
     const getOrderDataButton = document.getElementById('getOrderData');
     const pageContainer = document.getElementById("pageContainer");
 
+    const overlay = document.getElementById('overlay');
+    const content = document.getElementById('content');
+    const activateBtn = document.getElementById('activateBtn');
+    const activationCodeInput = document.getElementById('activationCode');
+
     let allSavedData = {};  // 存储所有的数据，以便在搜索时进行过滤
     let currentPage = 1;
     const pageSize = 4;
     const maxPageButtons = 5;
+
+    // 检查插件是否已激活
+    chrome.storage.local.get('isActivated', function (result) {
+        const isActivated = result.isActivated;
+
+        if (isActivated) {
+            // 已激活，显示正常内容
+            overlay.style.display = 'none';
+            content.style.display = 'block';
+        } else {
+            // 未激活，显示蒙版
+            overlay.style.display = 'flex';
+            content.style.display = 'none';
+        }
+    });
+
+    // 激活按钮点击事件
+    activateBtn.addEventListener('click', function () {
+        const activationCode = activationCodeInput.value;
+
+        chrome.runtime.sendMessage({
+            type: 'verifyAuthCode',
+            activationCode: activationCode
+        }, (response) => {
+            if (response.success) {
+                chrome.storage.local.set({isActivated: true}, function () {
+                    loadOrderData()
+                    overlay.style.display = 'none';
+                    content.style.display = 'block';
+                    alert("激活成功！");
+                });
+            } else {
+                alert("激活失败,无效的授权码！");
+            }
+        });
+    });
 
 
     chrome.runtime.onMessage.addListener((message) => {
@@ -25,8 +66,6 @@ document.addEventListener('DOMContentLoaded', () => {
         if (response) {
             displayPage(response, currentPage);
             addPaginationControls(response);
-        } else {
-            loadOrderData();
         }
     });
 
@@ -86,37 +125,22 @@ document.addEventListener('DOMContentLoaded', () => {
     });
 
 
-    getOrderDataButton.addEventListener('click', async () => {
-        try {
-            loadOrderData();
-        } catch (error) {
-            console.error('Error fetching data:', error);
-        }
-    });
+    async function loadOrderData() {
+        fetch('https://www.hangknife.com/api/base/buff/orderPrice').then(function (response) {
+            return response.json();
+        }).then(function (res) {
+            if (res.flag == 'T') {
+                allSavedData = res.data; // 存储所有的数据
+                chrome.storage.local.set({savedData: res.data});
+                displayPage(res.data, currentPage);
+                addPaginationControls(res.data);
 
-    function loadOrderData() {
-        chrome.storage.local.get('authCode', (data) => {
-            if (data.authCode){
-                fetch('https://www.hangknife.com/api/base/buff/orderPrice?authCode='+data.authCode).then(function (response) {
-                    return response.json();
-                }).then(function (res) {
-                    if (res.flag == 'T'){
-                        allSavedData = res.data; // 存储所有的数据
-                        chrome.storage.local.set({savedData: res.data});
-                        displayPage(res.data, currentPage);
-                        addPaginationControls(res.data);
-
-                        chrome.tabs.query({}, (tabs) => {
-                            const targetUrl = 'https://skinport.com/zh/cart';  // 设置重定向的目标 URL
-                            chrome.tabs.update(tabs[0].id, { url: targetUrl })
-                        });
-                    }else{
-                        showAutoDisappearPopup("无效的授权码!",3 * 1000)
-                    }
+                chrome.tabs.query({}, (tabs) => {
+                    const targetUrl = 'https://skinport.com/zh/cart';  // 设置重定向的目标 URL
+                    chrome.tabs.update(tabs[0].id, {url: targetUrl})
                 });
-            }else{
-                showAutoDisappearPopup("授权码必填!",3 * 1000)
-                settingsTable.innerHTML = '获取求购数据失败,请联系开发人员索要授权码';
+            } else {
+                showAutoDisappearPopup("加载求购数据失败!", 3 * 1000)
             }
         });
     }

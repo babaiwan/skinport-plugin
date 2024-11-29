@@ -22,7 +22,7 @@ chrome.runtime.onMessage.addListener(function (message, sender, sendResponse) {
                     if (buyOrder != null) {
                         let leastBuyerPrice = buyOrder[sale.marketHashName];
                         let formattedPrice = sale.salePrice / 100
-                        if (leastBuyerPrice != null  && (formattedPrice / leastBuyerPrice) <= profitRate && formattedPrice >= 10) {
+                        if (leastBuyerPrice != null && (formattedPrice / leastBuyerPrice) <= profitRate && formattedPrice >= 10) {
                             cartPrice += sale.salePrice;
                             arr.push(addItemToCart(sale))
                         }
@@ -31,16 +31,16 @@ chrome.runtime.onMessage.addListener(function (message, sender, sendResponse) {
                     }
                 });
 
-                if (arr.length > 0){
+                if (arr.length > 0) {
                     Promise.all(arr).then(responseArr => {
                         // 刷新页面,自动结账
-                        showAutoDisappearPopup(responseArr.length + '件成功添加至购物车!', 10*1000);
+                        showAutoDisappearPopup(responseArr.length + '件成功添加至购物车!', 10 * 1000);
                         if (cartPrice >= 1600) {
                             window.location.replace('https://skinport.com/zh/cart');
                         }
                     })
-                }else{
-                    showAutoDisappearPopup('监听到 '+message.arr.length + " 件物品上架", 10*1000);
+                } else {
+                    showAutoDisappearPopup('监听到 ' + message.arr.length + " 件物品上架", 10 * 1000);
                 }
 
                 break;
@@ -240,20 +240,20 @@ function sendAlertEmail() {
         // }
         let totalPrice = 0;
         let openOrders = json.result.openOrders;
-        for (let order of openOrders){
+        for (let order of openOrders) {
             totalPrice += order.price / 100
         }
 
         if (openOrders.length > 0) {
             chrome.storage.local.get('email', (data) => {
-                if (data.email){
+                if (data.email) {
                     const params = new URLSearchParams({
                         receiverEmail: data.email,
                         totalCounts: openOrders.length,
                         totalPrice: totalPrice
                     }).toString();
 
-                    const apiUrl = 'https://www.hangknife.com/api/test/sendEmail';
+                    const apiUrl = 'https://www.hangknife.com/api/base/sendEmail';
                     fetch(`${apiUrl}?${params}`).then(response => {
                         if (!response.ok) {
                             throw new Error('Network response was not ok');
@@ -307,23 +307,8 @@ function initConfig() {
         autoBuy = data.enableFeature || true
     });
 
-    // 读取授权码
     chrome.storage.local.get('savedData', (result) => {
-        let response = result.savedData;
-        if (!response) {
-            chrome.storage.local.get('authCode', (data) => {
-                if (data.authCode){
-                    fetch('https://www.hangknife.com/api/base/buff/orderPrice?authCode='+data.authCode).then(function (response) {
-                        return response.json();
-                    }).then(function (res) {
-                        buyOrder = res.data
-                        chrome.storage.local.set({savedData: res.data});
-                    });
-                }
-            });
-        }else{
-            buyOrder = response
-        }
+        buyOrder = result.savedData;
     });
 }
 
@@ -337,23 +322,12 @@ $(document).ready(function () {
         }
         return response.json(); // 返回一个Promise
     }).then(json => {
-        if (json.success === false){
-            showAutoDisappearPopup('Skinport插件加载失败:尚未登陆,请登陆后刷新页面!', 10*1000); // 10秒后消失
-        }else{
-            // 校验是否填写了授权码
-            chrome.storage.local.get('authCode', (data) => {
-                if (data.authCode) {
-                    showAutoDisappearPopup('Skinport插件加载成功!', 10*1000);
-                    if (window.location.href === "https://skinport.com/zh/cart") {
-                        initConfig()
-                    }
-                }else{
-                    showAutoDisappearPopup('Skinport插件加载失败,授权码未填!', 10*1000);
-                }
-            })
+        if (json.success === false) {
+            showAutoDisappearPopup('Skinport插件加载失败:尚未登陆,请登陆后刷新页面!', 10 * 1000); // 10秒后消失
         }
     })
 
+    initConfig()
     reloadCsrfToken()
     addObserver()
 

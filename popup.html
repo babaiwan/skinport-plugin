@@ -9,7 +9,7 @@
             margin: 0;
             padding: 10px;
             background-color: #f5f5f5;
-            width: 750px; /* 增加整体宽度 */
+            width: 750px;
         }
 
         .message-container{
@@ -49,20 +49,20 @@
         .input-container {
             width: 100%;
             display: flex;
-            justify-content: space-between; /* 设置输入框之间的间隔 */
-            margin-bottom: 10px; /* 输入框与表格之间的间隔 */
+            justify-content: space-between;
+            margin-bottom: 10px;
         }
 
         input {
-            flex: 1; /* 使输入框平分可用空间 */
+            flex: 1;
             padding: 8px;
-            margin-right: 10px; /* 输入框之间的间隔 */
+            margin-right: 10px;
             border: 1px solid #ccc;
             border-radius: 4px;
         }
 
         input:last-child {
-            margin-right: 0; /* 最后一个输入框不需要右边距 */
+            margin-right: 0;
         }
 
         button {
@@ -112,57 +112,87 @@
             cursor: not-allowed;
         }
 
+        /* 蒙版样式 */
+        .overlay {
+            display: none; /* 默认隐藏 */
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.7);
+            color: white;
+            justify-content: center;
+            align-items: center;
+            z-index: 9999;
+            text-align: center;
+        }
+
+        .overlay-content {
+            padding: 20px;
+            background: rgba(0, 0, 0, 0.8);
+            border-radius: 10px;
+        }
+
     </style>
 </head>
-<body>
-<h2 id="webSocketStatus" style="margin: 8px 0"></h2>
-<div class="message-container" id="messageContainer">
-    <!-- 消息将动态添加到这里 -->
-</div>
-
-<div style="display: flex;align-items: center;margin-top: 12px;margin-bottom: 12px">
-    <!-- Switch 开关 -->
-    <div style="display: flex;align-items: center;flex: 1;">
-        <!-- 输入邮箱地址 -->
-        <div>
-            <input type="password" id="authCodeInput" placeholder="必填:请输入授权码" required>
-            <input type="text" id="emailInput" placeholder="选填:请输入邮箱地址">
-<!--            <input type="text" id="profitRate" placeholder="低于告警价格的多少倍时,添加至购物车">-->
-        </div>
-        <div style="display: flex;align-items: center;margin-left: 12px">
-            <label for="enableFeature">是否自动下单:</label>
-            <input type="checkbox" id="enableFeature" checked>
-        </div>
+<body style="min-height: 300px">
+<!-- 激活蒙版 -->
+<div id="overlay" class="overlay">
+    <div class="overlay-content">
+        <p>插件尚未激活或激活码过期，请先激活！</p>
+        <input type="text" id="activationCode" placeholder="请输入激活码" required>
+        <button id="activateBtn">激活插件</button>
     </div>
 </div>
 
-<div>
-    <div class="input-container">
-        <!-- 添加搜索框 -->
-        <input type="text" id="searchInput" placeholder="搜索 MarketHashName...">
-        <button id="searchButton">搜索</button>
-        <div style="display: flex;align-items: center;margin-left: 12px;">
-            <button id="getOrderData">加载求购数据</button>
-            <div style="margin-left: 12px;color: #aaaaaa;">加载数据后,请主动刷新页面</div>
-        </div>
-
+<!-- 插件主内容 -->
+<div id="content" style="display: none;">
+    <h2 id="webSocketStatus" style="margin: 8px 0"></h2>
+    <div class="message-container" id="messageContainer">
+        <!-- 消息将动态添加到这里 -->
     </div>
-    <table id="settingsTable">
-        <thead>
-        <tr>
-            <th>MarketHashName</th>
-            <th>告警价格</th>
-            <th>操作</th>
-        </tr>
-        </thead>
-        <tbody>
-        <!-- 这里会动态添加设置 -->
-        </tbody>
-    </table>
-    <div id="pageContainer">
+
+    <div style="display: flex; align-items: center; margin-top: 12px; margin-bottom: 12px">
+        <!-- Switch 开关 -->
+        <div style="display: flex; align-items: center; flex: 1;">
+            <!-- 输入邮箱地址 -->
+            <div>
+                <input type="password" id="authCodeInput" placeholder="必填:请输入授权码" required>
+                <input type="text" id="emailInput" placeholder="选填:请输入邮箱地址">
+            </div>
+            <div style="display: flex; align-items: center; margin-left: 12px">
+                <label for="enableFeature">是否自动下单:</label>
+                <input type="checkbox" id="enableFeature" checked>
+            </div>
+        </div>
+    </div>
+
+    <div>
+        <div class="input-container">
+            <!-- 添加搜索框 -->
+            <input type="text" id="searchInput" placeholder="搜索 MarketHashName...">
+            <button id="searchButton">搜索</button>
+<!--            <div style="display: flex; align-items: center; margin-left: 12px;">-->
+<!--                <button id="getOrderData">加载求购数据</button>-->
+<!--                <div style="margin-left: 12px; color: #aaaaaa;">加载数据后,请主动刷新页面</div>-->
+<!--            </div>-->
+        </div>
+        <table id="settingsTable">
+            <thead>
+            <tr>
+                <th>MarketHashName</th>
+                <th>告警价格</th>
+                <th>操作</th>
+            </tr>
+            </thead>
+            <tbody>
+            <!-- 这里会动态添加设置 -->
+            </tbody>
+        </table>
+        <div id="pageContainer"></div>
+    </div>
 </div>
 
-
-</div>
 </body>
 </html>

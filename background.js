@@ -2,26 +2,26 @@ let socket;
 importScripts('js/msgpack.min.js')
 console.log('background.js loaded')
 
-// 监听浏览器启动
-chrome.runtime.onStartup.addListener(() => {
-    console.log('浏览器启动，尝试连接到 WebSocket');
-    connectWebSocket();
-});
-
-// 监听插件安装或更新
-chrome.runtime.onInstalled.addListener(() => {
-    console.log('插件已安装或更新，尝试连接到 WebSocket');
-    connectWebSocket();
-
-    // 获取所有打开的标签页并刷新当前标签页
-    chrome.tabs.query({}, (tabs) => {
-        const targetUrl = 'https://skinport.com/zh/cart';  // 设置重定向的目标 URL
-        chrome.tabs.update(tabs[0].id, { url: targetUrl })
-    });
-});
+// // 监听浏览器启动
+// chrome.runtime.onStartup.addListener(() => {
+//     console.log('浏览器启动，尝试连接到 WebSocket');
+//     connectWebSocket();
+// });
+//
+// // 监听插件安装或更新
+// chrome.runtime.onInstalled.addListener(() => {
+//     console.log('插件已安装或更新，尝试连接到 WebSocket');
+//     connectWebSocket();
+//
+//     // 获取所有打开的标签页并刷新当前标签页
+//     chrome.tabs.query({}, (tabs) => {
+//         const targetUrl = 'https://skinport.com/zh/cart';  // 设置重定向的目标 URL
+//         chrome.tabs.update(tabs[0].id, { url: targetUrl })
+//     });
+// });
 
 // 连接 WebSocket 的函数
-function connectWebSocket() {
+async function connectWebSocket() {
     console.log('尝试连接到 WebSocket');
 
     if (socket && (socket.readyState === WebSocket.OPEN || socket.readyState === WebSocket.CONNECTING)) {
@@ -47,66 +47,69 @@ function connectWebSocket() {
         sendMessageToContentScript({data: 'WebSocket error', action: 'info'});
     };
     socket.onmessage = (event) => {
-            const data = event.data;
-            if (data instanceof Blob) {
-                try {
-                    blobToArrayBuffer(data).then(arrayBuffer => {
-                        const decodedMessage = msgpack.decode(new Uint8Array(arrayBuffer)); // 解码为原始对象
-                        console.log(decodedMessage); // 打印解析结果
-                        const dataArray = decodedMessage.data
-                        if (dataArray != undefined && dataArray instanceof Array) {
-                            let dataType = dataArray[0]
-                            switch (dataType) {
-                                case 'steamStatusUpdated':
-                                    socket.send(decodeBase64ToBlob("hKR0eXBlAqRkYXRhkqxzYWxlRmVlZEpvaW6DpWFwcGlkzQLaqGN1cnJlbmN5o0NOWaZsb2NhbGWieminb3B0aW9uc4GoY29tcHJlc3PDo25zcKEv")); // csgo
-                                    socket.send(decodeBase64ToBlob("hKR0eXBlAqRkYXRhkqxzYWxlRmVlZEpvaW6DpWFwcGlkzQI6qGN1cnJlbmN5o0NOWaZsb2NhbGWieminb3B0aW9uc4GoY29tcHJlc3PDo25zcKEv")); // dota2
-                                    break;
-                                case 'saleFeed':
-                                    let dataInfo = dataArray[1]
-                                    if (dataInfo.eventType === "listed") {
-                                        const sales = dataInfo.sales
-                                        sendMessageToContentScript({arr: sales, action: 'listed'});
+        const data = event.data;
+        if (data instanceof Blob) {
+            try {
+                blobToArrayBuffer(data).then(arrayBuffer => {
+                    const decodedMessage = msgpack.decode(new Uint8Array(arrayBuffer)); // 解码为原始对象
+                    console.log(decodedMessage); // 打印解析结果
+                    const dataArray = decodedMessage.data
+                    if (dataArray != undefined && dataArray instanceof Array) {
+                        let dataType = dataArray[0]
+                        switch (dataType) {
+                            case 'steamStatusUpdated':
+                                socket.send(decodeBase64ToBlob("hKR0eXBlAqRkYXRhkqxzYWxlRmVlZEpvaW6DpWFwcGlkzQLaqGN1cnJlbmN5o0NOWaZsb2NhbGWieminb3B0aW9uc4GoY29tcHJlc3PDo25zcKEv")); // csgo
+                                socket.send(decodeBase64ToBlob("hKR0eXBlAqRkYXRhkqxzYWxlRmVlZEpvaW6DpWFwcGlkzQI6qGN1cnJlbmN5o0NOWaZsb2NhbGWieminb3B0aW9uc4GoY29tcHJlc3PDo25zcKEv")); // dota2
+                                break;
+                            case 'saleFeed':
+                                let dataInfo = dataArray[1]
+                                if (dataInfo.eventType === "listed") {
+                                    const sales = dataInfo.sales
+                                    sendMessageToContentScript({arr: sales, action: 'listed'});
 
-                                        // 1. 从cache中取数据
-                                        chrome.storage.local.get('cachedMessages', (result) => {
-                                            let cachedMessages = result.cachedMessages || [];
+                                    // 1. 从cache中取数据
+                                    chrome.storage.local.get('cachedMessages', (result) => {
+                                        let cachedMessages = result.cachedMessages || [];
 
-                                            // 2. 拼接传过来的数据,并更新到cachedMessages
-                                            sales.forEach(sale => {
-                                                const message = `${getFormattedCurrentTime()} ${sale.marketName}, Price: ${(sale.salePrice / 100).toFixed(2)} ${sale.currency} ${sale.pattern == null ? '':', Pattern: ' + sale.pattern} ${sale.wear == null ? '':', Wear: ' + sale.wear}`;
-                                                cachedMessages.push(message);
-                                                if (cachedMessages.length >= 10){
-                                                    cachedMessages.shift()
-                                                }
-                                            });
-                                            chrome.storage.local.set({cachedMessages: cachedMessages});
+                                        // 2. 拼接传过来的数据,并更新到cachedMessages
+                                        sales.forEach(sale => {
+                                            const message = `${getFormattedCurrentTime()} ${sale.marketName}, Price: ${(sale.salePrice / 100).toFixed(2)} ${sale.currency} ${sale.pattern == null ? '' : ', Pattern: ' + sale.pattern} ${sale.wear == null ? '' : ', Wear: ' + sale.wear}`;
+                                            cachedMessages.push(message);
+                                            if (cachedMessages.length >= 10) {
+                                                cachedMessages.shift()
+                                            }
+                                        });
+                                        chrome.storage.local.set({cachedMessages: cachedMessages});
 
-                                            // 发送给popup.js
-                                            chrome.runtime.sendMessage({cachedMessages: cachedMessages, action: 'websocket'});
-                                        })
+                                        // 发送给popup.js
+                                        chrome.runtime.sendMessage({
+                                            cachedMessages: cachedMessages,
+                                            action: 'websocket'
+                                        });
+                                    })
 
-                                    } else if (dataInfo.eventType === 'sold') {
-                                        // do nothing
-                                    }
-                                    break;
-                                default:
-                                    break;
-                            }
-
+                                } else if (dataInfo.eventType === 'sold') {
+                                    // do nothing
+                                }
+                                break;
+                            default:
+                                break;
                         }
-                    })
-                } catch (error) {
-                    console.error('[Protobuf 解码错误]:', error);
-                }
-            } else if (typeof data === 'string') {
-                console.log(data)
-                if (data.startsWith("0")) {
-                    socket.send(decodeBase64ToBlob('g6R0eXBlAKRkYXRh1AAAo25zcKEv'))
-                } else if (data.startsWith("2")) {
-                    socket.send("3");
-                }
+
+                    }
+                })
+            } catch (error) {
+                console.error('[Protobuf 解码错误]:', error);
             }
-        };
+        } else if (typeof data === 'string') {
+            console.log(data)
+            if (data.startsWith("0")) {
+                socket.send(decodeBase64ToBlob('g6R0eXBlAKRkYXRh1AAAo25zcKEv'))
+            } else if (data.startsWith("2")) {
+                socket.send("3");
+            }
+        }
+    };
 
 }
 
@@ -160,30 +163,37 @@ function decodeBase64ToBlob(base64) {
     }
     return new Blob([byteArray]); // 创建 Blob 对象
 }
+
 // background.js
 function checkActiveTabAndSocket() {
     console.log('check websocket status')
-    // 校验websocket状态
-    chrome.storage.local.get('connectedWebSocket', (result) => {
-        console.log('check webSocket status')
-        let connectedWebSocket = result.connectedWebSocket;
-        if (connectedWebSocket == false) {
-            connectWebSocket();
-        }
-    });
+    // 校验激活状态
+    chrome.storage.local.get('isActivated', function (result) {
+        const isActivated = result.isActivated;
+        if (isActivated) {
+            // 校验websocket状态
+            chrome.storage.local.get('connectedWebSocket', (result) => {
+                console.log('check webSocket status')
+                let connectedWebSocket = result.connectedWebSocket;
+                if (connectedWebSocket == false) {
+                    connectWebSocket();
+                }
+            });
 
-    // 校验是否打开着skinport/cart页面
-    chrome.tabs.query({}, function (tabs) {
-        let haveSkinport = false
-        tabs.forEach(tab => {
-            if (tab.url.includes("skinport.com")) {
-                haveSkinport = true
-            }
-        })
-        if (!haveSkinport) {
-            chrome.tabs.sendMessage(tabs[0].id, {action: 'redirectSkinport'});
+            // 校验是否打开着skinport/cart页面
+            chrome.tabs.query({}, function (tabs) {
+                let haveSkinport = false
+                tabs.forEach(tab => {
+                    if (tab.url.includes("skinport.com")) {
+                        haveSkinport = true
+                    }
+                })
+                if (!haveSkinport) {
+                    chrome.tabs.sendMessage(tabs[0].id, {action: 'redirectSkinport'});
+                }
+            });
         }
-    });
+    })
 }
 
 // 在 background.js 中
@@ -196,5 +206,24 @@ chrome.alarms.onAlarm.addListener((alarm) => {
     if (alarm.name === 'webSocketStatusCheck') {
         // 检查 WebSocket 状态
         checkActiveTabAndSocket();
+    }
+});
+
+// background.js
+chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
+    if (message.type === 'verifyAuthCode') {
+        let activationCode = message.activationCode
+        // TODO 后端校验
+        if (activationCode == '123456') {
+            connectWebSocket();
+            chrome.tabs.query({}, (tabs) => {
+                const targetUrl = 'https://skinport.com/zh/cart';  // 设置重定向的目标 URL
+                chrome.tabs.update(tabs[0].id, {url: targetUrl})
+            });
+            sendResponse({success: true});
+        } else {
+            sendResponse({success: false});
+        }
+        return true;
     }
 });
