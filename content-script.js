@@ -319,7 +319,7 @@ function initConfig() {
 $(document).ready(function () {
     // update profit rate
     chrome.storage.local.get('profitRate', (result) => {
-        profitRate  = result.profitRate || 1
+        profitRate  = Number(result.profitRate) || 1
     });
 
     // 调用cart判断是否已登录
