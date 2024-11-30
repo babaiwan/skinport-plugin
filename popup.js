@@ -1,6 +1,5 @@
 document.addEventListener('DOMContentLoaded', () => {
     const settingsTable = document.getElementById('settingsTable').getElementsByTagName('tbody')[0];
-    const getOrderDataButton = document.getElementById('getOrderData');
     const pageContainer = document.getElementById("pageContainer");
 
     const overlay = document.getElementById('overlay');
@@ -121,6 +120,23 @@ document.addEventListener('DOMContentLoaded', () => {
     document.getElementById('emailInput').addEventListener('input', (event) => {
         const email = event.target.value;
         chrome.storage.local.set({email: email});
+    });
+
+    document.getElementById('profitRate').addEventListener('input', (event) => {
+        const profitRate = event.target.value;
+        chrome.storage.local.set({profitRate: profitRate});
+
+        chrome.tabs.query({}, function (tabs) {
+            if (tabs.length === 0) {
+                console.log("No tabs found.");
+                return;
+            }
+
+            tabs.forEach((tab) => {
+                chrome.tabs.sendMessage(tab.id, {'action':'updateProfitRate',value:profitRate});
+            });
+        });
+
     });
 
     // 监听搜索按钮点击事件

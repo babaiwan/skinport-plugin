@@ -51,6 +51,8 @@ chrome.runtime.onMessage.addListener(function (message, sender, sendResponse) {
             case "info":
                 console.log(message.data)
                 break;
+            case "updateProfitRate":
+                profitRate = Number(message.value) || 1
             default:
                 break;
         }
