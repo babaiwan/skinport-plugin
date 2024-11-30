@@ -194,9 +194,10 @@ function checkActiveTabAndSocket() {
                     chrome.storage.local.get('connectedWebSocket', (result) => {
                         console.log('check webSocket status')
                         let connectedWebSocket = result.connectedWebSocket;
-                        if (connectedWebSocket == false) {
-                            connectWebSocket();
+                        if (socket == null || socket.readyState !== WebSocket.OPEN || connectedWebSocket == false) {
+                            connectWebSocket(); // 调用你的 WebSocket 连接函数
                         }
+
                     });
 
                     // 校验是否打开着skinport/cart页面
@@ -221,6 +222,20 @@ function checkActiveTabAndSocket() {
         }
     })
 }
+
+chrome.windows.onRemoved.addListener(() => {
+    chrome.windows.getAll({}, (windows) => {
+        if (windows.length === 0) {
+            // 所有窗口都关闭了，可以在这里清理 WebSocket
+            chrome.storage.local.set({ connectedWebSocket: false });
+            console.log("All Chrome windows closed. Disconnecting WebSocket...");
+            // 如果你有全局 WebSocket 实例，可以直接关闭
+            if (socket && socket.readyState === WebSocket.OPEN) {
+                socket.close();
+            }
+        }
+    });
+});
 
 // 检查 WebSocket 状态
 // 监听定时器触发
