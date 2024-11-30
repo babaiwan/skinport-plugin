@@ -83,32 +83,37 @@ function addItemToCart(sale) {
 function addObserver() {
     console.log('添加监听函数')
     try {
-        if (!autoBuy) {
-            return
-        }
 
-        // 创建一个观察器实例并传入回调函数
-        const observer = new MutationObserver(function (mutationsList, observer) {
-            for (var mutation of mutationsList) {
-                if (mutation.type === 'childList' && mutation.addedNodes.length > 0) {
-                    // 检查是否添加了 checkbox 元素
-                    var checkbox = $('input:checkbox');
-                    if (checkbox.length > 0) {
-                        // 如果checkbox已经出现，断开 MutationObserver 并执行相应操作
-                        observer.disconnect();
-                        clickButtonIfAmountEnough()
-                        return; // 结束函数
+        chrome.storage.local.get('enableFeature', (data) => {
+            autoBuy = data.enableFeature
+
+            if (autoBuy == undefined || autoBuy == false) {
+                return
+            }
+
+            // 创建一个观察器实例并传入回调函数
+            const observer = new MutationObserver(function (mutationsList, observer) {
+                for (var mutation of mutationsList) {
+                    if (mutation.type === 'childList' && mutation.addedNodes.length > 0) {
+                        // 检查是否添加了 checkbox 元素
+                        var checkbox = $('input:checkbox');
+                        if (checkbox.length > 0) {
+                            // 如果checkbox已经出现，断开 MutationObserver 并执行相应操作
+                            observer.disconnect();
+                            clickButtonIfAmountEnough()
+                            return; // 结束函数
+                        }
                     }
                 }
-            }
-        });
+            });
 
-        // 以上述配置开始观察目标节点
-        observer.observe(document.body, {
-            childList: true,
-            subtree: true,
-            attributes: true,
-            attributeFilter: ['class']
+            // 以上述配置开始观察目标节点
+            observer.observe(document.body, {
+                childList: true,
+                subtree: true,
+                attributes: true,
+                attributeFilter: ['class']
+            });
         });
 
     } catch (e) {
@@ -305,10 +310,6 @@ function showAutoDisappearPopup(message, duration = 3000) {
 }
 
 function initConfig() {
-    chrome.storage.local.get('enableFeature', (data) => {
-        autoBuy = data.enableFeature
-    });
-
     chrome.storage.local.get('savedData', (result) => {
         buyOrder = result.savedData;
     });
