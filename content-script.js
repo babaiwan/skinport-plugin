@@ -4,7 +4,7 @@ console.log('content-script js loaded')
 let _csrf = null;
 let buyOrder = null;
 let clickBtn = false;
-let autoBuy = true;
+let autoBuy = false;
 let profitRate = 1
 const cartApi = 'https://skinport.com/api/cart'
 
