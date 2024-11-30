@@ -104,7 +104,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     chrome.storage.local.get('enableFeature', (data) => {
         const enableFeatureSwitch = document.getElementById('enableFeature');
-        enableFeatureSwitch.checked = data.enableFeature || true;
+        enableFeatureSwitch.checked = data.enableFeature;
     });
 
     chrome.storage.local.get('email', (data) => {

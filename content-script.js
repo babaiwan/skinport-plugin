@@ -306,7 +306,7 @@ function showAutoDisappearPopup(message, duration = 3000) {
 
 function initConfig() {
     chrome.storage.local.get('enableFeature', (data) => {
-        autoBuy = data.enableFeature || true
+        autoBuy = data.enableFeature
     });
 
     chrome.storage.local.get('savedData', (result) => {
