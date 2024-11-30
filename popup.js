@@ -13,27 +13,50 @@ document.addEventListener('DOMContentLoaded', () => {
     const pageSize = 4;
     const maxPageButtons = 5;
 
-    // 检查插件是否已激活
+    // 检查插件是否已激活 授权码是否已过期
     chrome.storage.local.get('isActivated', function (result) {
-        const isActivated = result.isActivated;
+        // 校验授权码是否有效
+        chrome.storage.local.get('activationCode', (result) => {
+            let activationCode = result.activationCode || '';
+            if (activationCode !== '') {
+                const params = new URLSearchParams({
+                    authCode: activationCode,
+                    loginId: chrome.runtime.id
+                }).toString();
 
-        if (isActivated) {
-            // 已激活，显示正常内容
-            overlay.style.display = 'none';
-            content.style.display = 'block';
-        } else {
-            // 未激活，显示蒙版
-            overlay.style.display = 'flex';
-            content.style.display = 'none';
-        }
+                const apiUrl = 'https://www.hangknife.com/api/base/activeAuthCode';
+                fetch(`${apiUrl}?${params}`).then(response => {
+                    if (!response.ok) {
+                        throw new Error('Network response was not ok');
+                    }
+                    return response.json(); // 返回一个Promise
+                }).then(json => {
+                    if (json.flag == 'T') {
+                        overlay.style.display = 'none';
+                        content.style.display = 'block';
+                        chrome.storage.local.set({isActivated: true})
+                    } else {
+                        overlay.style.display = 'flex';
+                        content.style.display = 'none';
+                        chrome.storage.local.set({isActivated: false})
+                    }
+                })
+            } else {
+                // 未激活，显示蒙版
+                chrome.storage.local.set({isActivated: false})
+                overlay.style.display = 'flex';
+                content.style.display = 'none';
+            }
+        });
     });
 
     // 激活按钮点击事件
     activateBtn.addEventListener('click', function () {
         const activationCode = activationCodeInput.value;
+        chrome.storage.local.set({activationCode: activationCode});
 
         chrome.runtime.sendMessage({
-            type: 'verifyAuthCode',
+            type: 'activeAuthCode',
             activationCode: activationCode
         }, (response) => {
             if (response.success) {
@@ -44,7 +67,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     alert("激活成功！");
                 });
             } else {
-                alert("激活失败,无效的授权码！");
+                alert("激活失败！" + response.message);
             }
         });
     });
@@ -53,6 +76,10 @@ document.addEventListener('DOMContentLoaded', () => {
     chrome.runtime.onMessage.addListener((message) => {
         if (message.action === 'websocket') {
             displayMessages(message.cachedMessages);
+        } else if (message.action === 'connectWebSocket') {
+            const websocketText = message.value ? '已连接' : '未连接';
+            const webSocketStatusElement = document.getElementById('webSocketStatus');
+            webSocketStatusElement.textContent = `WebSocket 状态: ${websocketText}`;
         }
     });
 
@@ -86,11 +113,6 @@ document.addEventListener('DOMContentLoaded', () => {
         emailInput.value = data.email || '';
     });
 
-    chrome.storage.local.get('authCode', (data) => {
-        const authCodeInput = document.getElementById('authCodeInput');
-        authCodeInput.value = data.authCode || '';
-    });
-
     document.getElementById('enableFeature').addEventListener('change', (event) => {
         const enableFeature = event.target.checked;
         chrome.storage.local.set({enableFeature: enableFeature});
@@ -99,11 +121,6 @@ document.addEventListener('DOMContentLoaded', () => {
     document.getElementById('emailInput').addEventListener('input', (event) => {
         const email = event.target.value;
         chrome.storage.local.set({email: email});
-    });
-
-    document.getElementById('authCodeInput').addEventListener('input', (event) => {
-        const authCode = event.target.value;
-        chrome.storage.local.set({authCode: authCode});
     });
 
     // 监听搜索按钮点击事件

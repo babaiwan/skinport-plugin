@@ -33,17 +33,23 @@ async function connectWebSocket() {
     socket.onopen = () => {
         console.log('WebSocket 已连接');
         chrome.storage.local.set({connectedWebSocket: true});
+        chrome.runtime.sendMessage({action: 'connectWebSocket', value: true}, function (response) {
+        });
         sendMessageToContentScript({data: 'WebSocket connected', action: 'info'});
     };
     socket.onclose = () => {
         console.log('WebSocket 已关闭');
         chrome.storage.local.set({connectedWebSocket: false});
+        chrome.runtime.sendMessage({action: 'connectWebSocket', value: true}, function (response) {
+        });
         sendMessageToContentScript({data: 'WebSocket closed', action: 'info'});
     };
     socket.onerror = (error) => {
         console.log('WebSocket 错误: ', error);
         socket.close();  // 强制关闭以重新连接
         chrome.storage.local.set({connectedWebSocket: false});
+        chrome.runtime.sendMessage({action: 'connectWebSocket', value: true}, function (response) {
+        });
         sendMessageToContentScript({data: 'WebSocket error', action: 'info'});
     };
     socket.onmessage = (event) => {
@@ -196,34 +202,53 @@ function checkActiveTabAndSocket() {
     })
 }
 
-// 在 background.js 中
-chrome.alarms.create('webSocketStatusCheck', {
-    periodInMinutes: 5, // 每5分钟执行一次
-});
-
+// 检查 WebSocket 状态
 // 监听定时器触发
 chrome.alarms.onAlarm.addListener((alarm) => {
     if (alarm.name === 'webSocketStatusCheck') {
-        // 检查 WebSocket 状态
         checkActiveTabAndSocket();
     }
 });
 
+// 初始化定时任务
+chrome.runtime.onInstalled.addListener(() => {
+    console.log("插件已安装，设置定时检测任务");
+    chrome.alarms.create("webSocketStatusCheck", {
+        periodInMinutes: 5, // 定时任务间隔
+    });
+});
+
 // background.js
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
-    if (message.type === 'verifyAuthCode') {
+    if (message.type === 'activeAuthCode') {
         let activationCode = message.activationCode
-        // TODO 后端校验
-        if (activationCode == '123456') {
-            connectWebSocket();
-            chrome.tabs.query({}, (tabs) => {
-                const targetUrl = 'https://skinport.com/zh/cart';  // 设置重定向的目标 URL
-                chrome.tabs.update(tabs[0].id, {url: targetUrl})
-            });
-            sendResponse({success: true});
-        } else {
+
+        const params = new URLSearchParams({
+            authCode: activationCode,
+            loginId: chrome.runtime.id
+        }).toString();
+
+        const apiUrl = 'https://www.hangknife.com/api/base/activeAuthCode';
+        fetch(`${apiUrl}?${params}`).then(response => {
+            if (!response.ok) {
+                throw new Error('Network response was not ok');
+            }
+            return response.json(); // 返回一个Promise
+        }).then(json => {
+            if (json.flag == 'T') {
+                sendResponse({success: true});
+                connectWebSocket();
+                chrome.tabs.query({}, (tabs) => {
+                    const targetUrl = 'https://skinport.com/zh/cart';  // 设置重定向的目标 URL
+                    chrome.tabs.update(tabs[0].id, {url: targetUrl})
+                });
+            } else {
+                sendResponse({success: false, message: json.data});
+            }
+        }).catch(error => {
             sendResponse({success: false});
-        }
+        });
+
         return true;
     }
 });
