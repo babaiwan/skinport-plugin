@@ -112,6 +112,11 @@ document.addEventListener('DOMContentLoaded', () => {
         emailInput.value = data.email || '';
     });
 
+    chrome.storage.local.get('profitRate', (result) => {
+        const profitRateInput = document.getElementById('profitRate');
+        profitRateInput.value = result.profitRate || 1;
+    });
+
     document.getElementById('enableFeature').addEventListener('change', (event) => {
         const enableFeature = event.target.checked;
         chrome.storage.local.set({enableFeature: enableFeature});

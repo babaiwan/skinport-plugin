@@ -174,30 +174,50 @@ function decodeBase64ToBlob(base64) {
 function checkActiveTabAndSocket() {
     console.log('check websocket status')
     // 校验激活状态
-    chrome.storage.local.get('isActivated', function (result) {
-        const isActivated = result.isActivated;
-        if (isActivated) {
-            // 校验websocket状态
-            chrome.storage.local.get('connectedWebSocket', (result) => {
-                console.log('check webSocket status')
-                let connectedWebSocket = result.connectedWebSocket;
-                if (connectedWebSocket == false) {
-                    connectWebSocket();
-                }
-            });
+    chrome.storage.local.get('activationCode', (result) => {
+        let activationCode = result.activationCode || '';
+        if (activationCode){
+            const params = new URLSearchParams({
+                authCode: activationCode,
+                loginId: chrome.runtime.id
+            }).toString();
 
-            // 校验是否打开着skinport/cart页面
-            chrome.tabs.query({}, function (tabs) {
-                let haveSkinport = false
-                tabs.forEach(tab => {
-                    if (tab.url.includes("skinport.com")) {
-                        haveSkinport = true
-                    }
-                })
-                if (!haveSkinport) {
-                    chrome.tabs.sendMessage(tabs[0].id, {action: 'redirectSkinport'});
+            const apiUrl = 'https://www.hangknife.com/api/base/verifyAuthCode';
+            fetch(`${apiUrl}?${params}`).then(response => {
+                if (!response.ok) {
+                    throw new Error('Network response was not ok');
                 }
-            });
+                return response.json(); // 返回一个Promise
+            }).then(json => {
+                if (json.flag == 'T') {
+                    // 校验websocket状态
+                    chrome.storage.local.get('connectedWebSocket', (result) => {
+                        console.log('check webSocket status')
+                        let connectedWebSocket = result.connectedWebSocket;
+                        if (connectedWebSocket == false) {
+                            connectWebSocket();
+                        }
+                    });
+
+                    // 校验是否打开着skinport/cart页面
+                    chrome.tabs.query({}, function (tabs) {
+                        let haveSkinport = false
+                        tabs.forEach(tab => {
+                            if (tab.url.includes("skinport.com")) {
+                                haveSkinport = true
+                            }
+                        })
+                        if (!haveSkinport) {
+                            chrome.tabs.sendMessage(tabs[0].id, {action: 'redirectSkinport'});
+                        }
+                    });
+                    chrome.storage.local.set({isActivated: true})
+                } else {
+                    overlay.style.display = 'flex';
+                    content.style.display = 'none';
+                    chrome.storage.local.set({isActivated: false})
+                }
+            })
         }
     })
 }
@@ -214,7 +234,7 @@ chrome.alarms.onAlarm.addListener((alarm) => {
 chrome.runtime.onInstalled.addListener(() => {
     console.log("插件已安装，设置定时检测任务");
     chrome.alarms.create("webSocketStatusCheck", {
-        periodInMinutes: 5, // 定时任务间隔
+        periodInMinutes: 1, // 定时任务间隔
     });
 });
 
