@@ -5,7 +5,7 @@ let _csrf = null;
 let buyOrder = null;
 let clickBtn = false;
 let autoBuy = true;
-let profitRate = 0.92
+let profitRate = 1
 const cartApi = 'https://skinport.com/api/cart'
 
 
@@ -22,7 +22,7 @@ chrome.runtime.onMessage.addListener(function (message, sender, sendResponse) {
                     if (buyOrder != null) {
                         let leastBuyerPrice = buyOrder[sale.marketHashName];
                         let formattedPrice = sale.salePrice / 100
-                        if (leastBuyerPrice != null && (formattedPrice / leastBuyerPrice) <= profitRate && formattedPrice >= 10) {
+                        if (leastBuyerPrice != null && (formattedPrice / leastBuyerPrice) <= profitRate) {
                             cartPrice += sale.salePrice;
                             arr.push(addItemToCart(sale))
                         }
