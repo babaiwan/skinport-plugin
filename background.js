@@ -29,94 +29,132 @@ async function connectWebSocket() {
         return; // 防止重复连接
     }
 
-    socket = new WebSocket('wss://skinport.com/socket.io/?EIO=4&transport=websocket');
-    socket.onopen = () => {
-        console.log('WebSocket 已连接');
-        chrome.storage.local.set({connectedWebSocket: true});
-        chrome.runtime.sendMessage({action: 'connectWebSocket', value: true}, function (response) {
-        });
-        sendMessageToContentScript({data: 'WebSocket connected', action: 'info'});
-    };
-    socket.onclose = () => {
-        console.log('WebSocket 已关闭');
-        chrome.storage.local.set({connectedWebSocket: false});
-        chrome.runtime.sendMessage({action: 'connectWebSocket', value: true}, function (response) {
-        });
-        sendMessageToContentScript({data: 'WebSocket closed', action: 'info'});
-    };
-    socket.onerror = (error) => {
-        console.log('WebSocket 错误: ', error);
-        socket.close();  // 强制关闭以重新连接
-        chrome.storage.local.set({connectedWebSocket: false});
-        chrome.runtime.sendMessage({action: 'connectWebSocket', value: true}, function (response) {
-        });
-        sendMessageToContentScript({data: 'WebSocket error', action: 'info'});
-    };
-    socket.onmessage = (event) => {
-        const data = event.data;
-        if (data instanceof Blob) {
-            try {
-                blobToArrayBuffer(data).then(arrayBuffer => {
-                    const decodedMessage = msgpack.decode(new Uint8Array(arrayBuffer)); // 解码为原始对象
-                    console.log(decodedMessage); // 打印解析结果
-                    const dataArray = decodedMessage.data
-                    if (dataArray != undefined && dataArray instanceof Array) {
-                        let dataType = dataArray[0]
-                        switch (dataType) {
-                            case 'steamStatusUpdated':
-                                socket.send(decodeBase64ToBlob("hKR0eXBlAqRkYXRhkqxzYWxlRmVlZEpvaW6DpWFwcGlkzQLaqGN1cnJlbmN5o0NOWaZsb2NhbGWieminb3B0aW9uc4GoY29tcHJlc3PDo25zcKEv")); // csgo
-                                socket.send(decodeBase64ToBlob("hKR0eXBlAqRkYXRhkqxzYWxlRmVlZEpvaW6DpWFwcGlkzQI6qGN1cnJlbmN5o0NOWaZsb2NhbGWieminb3B0aW9uc4GoY29tcHJlc3PDo25zcKEv")); // dota2
-                                break;
-                            case 'saleFeed':
-                                let dataInfo = dataArray[1]
-                                if (dataInfo.eventType === "listed") {
-                                    const sales = dataInfo.sales
-                                    sendMessageToContentScript({arr: sales, action: 'listed'});
-
-                                    // 1. 从cache中取数据
-                                    chrome.storage.local.get('cachedMessages', (result) => {
-                                        let cachedMessages = result.cachedMessages || [];
-
-                                        // 2. 拼接传过来的数据,并更新到cachedMessages
-                                        sales.forEach(sale => {
-                                            const message = `${getFormattedCurrentTime()} ${sale.marketName}, Price: ${(sale.salePrice / 100).toFixed(2)} ${sale.currency} ${sale.pattern == null ? '' : ', Pattern: ' + sale.pattern} ${sale.wear == null ? '' : ', Wear: ' + sale.wear}`;
-                                            cachedMessages.push(message);
-                                            if (cachedMessages.length >= 10) {
-                                                cachedMessages.shift()
-                                            }
-                                        });
-                                        chrome.storage.local.set({cachedMessages: cachedMessages});
-
-                                        // 发送给popup.js
-                                        chrome.runtime.sendMessage({
-                                            cachedMessages: cachedMessages,
-                                            action: 'websocket'
-                                        });
-                                    })
-
-                                } else if (dataInfo.eventType === 'sold') {
-                                    // do nothing
-                                }
-                                break;
-                            default:
-                                break;
-                        }
-
-                    }
-                })
-            } catch (error) {
-                console.error('[Protobuf 解码错误]:', error);
-            }
-        } else if (typeof data === 'string') {
-            console.log(data)
-            if (data.startsWith("0")) {
-                socket.send(decodeBase64ToBlob('g6R0eXBlAKRkYXRh1AAAo25zcKEv'))
-            } else if (data.startsWith("2")) {
-                socket.send("3");
-            }
+    // 获取货币单位
+    chrome.storage.local.get('currency', (result) => {
+        let currency = result.currency;
+        console.log('货币单位:'+ currency);
+        if (currency == null || currency == undefined){
+            return
         }
-    };
 
+        socket = new WebSocket('wss://skinport.com/socket.io/?EIO=4&transport=websocket');
+        socket.onopen = () => {
+            console.log('WebSocket 已连接');
+            chrome.storage.local.set({connectedWebSocket: true});
+            chrome.runtime.sendMessage({action: 'connectWebSocket', value: true}, function (response) {
+            });
+            sendMessageToContentScript({data: 'WebSocket connected', action: 'info'});
+        };
+        socket.onclose = () => {
+            console.log('WebSocket 已关闭');
+            chrome.storage.local.set({connectedWebSocket: false});
+            chrome.runtime.sendMessage({action: 'connectWebSocket', value: true}, function (response) {
+            });
+            sendMessageToContentScript({data: 'WebSocket closed', action: 'info'});
+        };
+        socket.onerror = (error) => {
+            console.log('WebSocket 错误: ', error);
+            socket.close();  // 强制关闭以重新连接
+            chrome.storage.local.set({connectedWebSocket: false});
+            chrome.runtime.sendMessage({action: 'connectWebSocket', value: true}, function (response) {
+            });
+            sendMessageToContentScript({data: 'WebSocket error', action: 'info'});
+        };
+        socket.onmessage = (event) => {
+            const data = event.data;
+            if (data instanceof Blob) {
+                try {
+                    blobToArrayBuffer(data).then(arrayBuffer => {
+                        const decodedMessage = msgpack.decode(new Uint8Array(arrayBuffer)); // 解码为原始对象
+                        console.log(decodedMessage); // 打印解析结果
+                        const dataArray = decodedMessage.data
+                        if (dataArray != undefined && dataArray instanceof Array) {
+                            let dataType = dataArray[0]
+                            switch (dataType) {
+                                case 'steamStatusUpdated':
+                                    // 获取currency
+                                    let csgo = {
+                                        "type": 2,
+                                        "data": [
+                                            "saleFeedJoin",
+                                            {
+                                                "appid": 730,
+                                                "currency": currency,
+                                                "locale": "zh"
+                                            }
+                                        ],
+                                        "options": {
+                                            "compress": true
+                                        },
+                                        "nsp": "/"
+                                    }
+                                    let dota2 = {
+                                        "type": 2,
+                                        "data": [
+                                            "saleFeedJoin",
+                                            {
+                                                "appid": 570,
+                                                "currency": currency,
+                                                "locale": "zh"
+                                            }
+                                        ],
+                                        "options": {
+                                            "compress": true
+                                        },
+                                        "nsp": "/"
+                                    }
+                                    socket.send(msgpack.encode(csgo));
+                                    socket.send(msgpack.encode(dota2));
+                                    break;
+                                case 'saleFeed':
+                                    let dataInfo = dataArray[1]
+                                    if (dataInfo.eventType === "listed") {
+                                        const sales = dataInfo.sales
+                                        sendMessageToContentScript({arr: sales, action: 'listed'});
+
+                                        // 1. 从cache中取数据
+                                        chrome.storage.local.get('cachedMessages', (result) => {
+                                            let cachedMessages = result.cachedMessages || [];
+
+                                            // 2. 拼接传过来的数据,并更新到cachedMessages
+                                            sales.forEach(sale => {
+                                                const message = `${getFormattedCurrentTime()} ${sale.marketName}, Price: ${(sale.salePrice / 100).toFixed(2)} ${sale.currency} ${sale.pattern == null ? '' : ', Pattern: ' + sale.pattern} ${sale.wear == null ? '' : ', Wear: ' + sale.wear}`;
+                                                cachedMessages.push(message);
+                                                if (cachedMessages.length >= 10) {
+                                                    cachedMessages.shift()
+                                                }
+                                            });
+                                            chrome.storage.local.set({cachedMessages: cachedMessages});
+
+                                            // 发送给popup.js
+                                            chrome.runtime.sendMessage({
+                                                cachedMessages: cachedMessages,
+                                                action: 'websocket'
+                                            });
+                                        })
+
+                                    } else if (dataInfo.eventType === 'sold') {
+                                        // do nothing
+                                    }
+                                    break;
+                                default:
+                                    break;
+                            }
+                        }
+                    })
+                } catch (error) {
+                    console.error('[Protobuf 解码错误]:', error);
+                }
+            } else if (typeof data === 'string') {
+                console.log(data)
+                if (data.startsWith("0")) {
+                    socket.send(decodeBase64ToBlob('g6R0eXBlAKRkYXRh1AAAo25zcKEv'))
+                } else if (data.startsWith("2")) {
+                    socket.send("3");
+                }
+            }
+        };
+    })
 }
 
 

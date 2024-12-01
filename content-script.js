@@ -121,7 +121,7 @@ function addObserver() {
     }
 }
 
-function reloadCsrfToken() {
+function reloadCsrfAndCurrency() {
     fetch("https://skinport.com/api/data?v=0328a53929f2feefcc94&t=" + Math.floor(new Date().getTime() / 1000), {
         method: "GET"
     }).then(response => {
@@ -132,6 +132,7 @@ function reloadCsrfToken() {
     }).then(data => {
         console.log('refresh csrf:' + data.csrf)
         _csrf = data.csrf
+        chrome.storage.local.set({currency: data.currency})
     }).catch(error => {
         console.log('Error:' + error)
     })
@@ -309,14 +310,8 @@ function showAutoDisappearPopup(message, duration = 3000) {
     }, duration); // 默认 3秒后消失，可以传递自定义的消失时间
 }
 
-function initConfig() {
-    chrome.storage.local.get('savedData', (result) => {
-        buyOrder = result.savedData;
-    });
-}
-
-
 $(document).ready(function () {
+
     // update profit rate
     chrome.storage.local.get('profitRate', (result) => {
         profitRate  = Number(result.profitRate) || 1
@@ -334,8 +329,11 @@ $(document).ready(function () {
         }
     })
 
-    initConfig()
-    reloadCsrfToken()
+    chrome.storage.local.get('savedData', (result) => {
+        buyOrder = result.savedData;
+    });
+
+    reloadCsrfAndCurrency()
     addObserver()
 
 });
