@@ -140,8 +140,12 @@ function reloadCsrfAndCurrency() {
 
 function clickButtonIfAmountEnough() {
     let amountString = $('.SummaryItem--large .SummaryItem-value').text();
-    var cleanedString = amountString.replace(/¥|,/g, ''); // 删除字符串中的"¥"符号和逗号
-    var amount = parseFloat(cleanedString);
+    // debugger
+    // var cleanedString = amountString.replace(/¥|,/g, ''); // 删除字符串中的"¥"符号和逗号
+    // var amount = parseFloat(cleanedString);
+
+    const match = amountString.match(/[\d.,]+/);
+    var amount = match ? parseFloat(match[0].replace(/,/g, '')) : 0
 
     if (amount >= 16) {
         // 1.点击checkbox
