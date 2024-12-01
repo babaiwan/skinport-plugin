@@ -2,24 +2,6 @@ let socket;
 importScripts('js/msgpack.min.js')
 console.log('background.js loaded')
 
-// // 监听浏览器启动
-// chrome.runtime.onStartup.addListener(() => {
-//     console.log('浏览器启动，尝试连接到 WebSocket');
-//     connectWebSocket();
-// });
-//
-// // 监听插件安装或更新
-// chrome.runtime.onInstalled.addListener(() => {
-//     console.log('插件已安装或更新，尝试连接到 WebSocket');
-//     connectWebSocket();
-//
-//     // 获取所有打开的标签页并刷新当前标签页
-//     chrome.tabs.query({}, (tabs) => {
-//         const targetUrl = 'https://skinport.com/zh/cart';  // 设置重定向的目标 URL
-//         chrome.tabs.update(tabs[0].id, { url: targetUrl })
-//     });
-// });
-
 // 连接 WebSocket 的函数
 async function connectWebSocket() {
     console.log('尝试连接到 WebSocket');
@@ -287,9 +269,14 @@ chrome.alarms.onAlarm.addListener((alarm) => {
 chrome.runtime.onInstalled.addListener(() => {
     console.log("插件已安装，设置定时检测任务");
     chrome.alarms.create("webSocketStatusCheck", {
-        periodInMinutes: 1, // 定时任务间隔
+        periodInMinutes: 5, // 定时任务间隔
     });
 });
+
+// chrome.runtime.onStartup.addListener(() => {
+//     console.log('浏览器启动，尝试连接到 WebSocket');
+//     checkActiveTabAndSocket();
+// });
 
 // background.js
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
@@ -323,5 +310,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         });
 
         return true;
+    }else if(message.type === 'checkActiveTabAndSocket'){
+        checkActiveTabAndSocket(message.data)
     }
 });

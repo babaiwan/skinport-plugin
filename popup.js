@@ -12,6 +12,21 @@ document.addEventListener('DOMContentLoaded', () => {
     const pageSize = 4;
     const maxPageButtons = 5;
 
+    // 每次打开插件 刷新csrf
+    chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
+        const tabId = tabs[0].id;
+
+        // 向 content-script 发送消息
+        chrome.tabs.sendMessage(tabId, { action: 'reloadCsrfAndCurrency' }, (response) => {
+            // 处理 content-script 返回的回调
+            if (response && response.data) {
+                console.log('Received currency:', response);
+            } else {
+                console.log('No data received from content script');
+            }
+        });
+    });
+
     // 检查插件是否已激活 授权码是否已过期
     chrome.storage.local.get('isActivated', function (result) {
         // 校验授权码是否有效
@@ -117,6 +132,11 @@ document.addEventListener('DOMContentLoaded', () => {
         profitRateInput.value = result.profitRate || 1;
     });
 
+    chrome.storage.local.get('minAddCartPrice', (result) => {
+        const minAddCartPrice = document.getElementById('minAddCartPrice');
+        minAddCartPrice.value = result.minAddCartPrice || 0;
+    });
+
     document.getElementById('enableFeature').addEventListener('change', (event) => {
         const enableFeature = event.target.checked;
         chrome.storage.local.set({enableFeature: enableFeature});
@@ -144,6 +164,21 @@ document.addEventListener('DOMContentLoaded', () => {
 
     });
 
+    document.getElementById('minAddCartPrice').addEventListener('input', (event) => {
+        const minAddCartPrice = event.target.value;
+        chrome.storage.local.set({minAddCartPrice: minAddCartPrice});
+        chrome.tabs.query({}, function (tabs) {
+            if (tabs.length === 0) {
+                console.log("No tabs found.");
+                return;
+            }
+
+            tabs.forEach((tab) => {
+                chrome.tabs.sendMessage(tab.id, {'action':'updateMinAddCartPrice',value:minAddCartPrice});
+            });
+        });
+    });
+
     // 监听搜索按钮点击事件
     document.getElementById('searchButton').addEventListener('click', () => {
         const searchTerm = document.getElementById('searchInput').value.trim().toLowerCase(); // 获取用户输入的搜索关键词
@@ -161,7 +196,6 @@ document.addEventListener('DOMContentLoaded', () => {
             addPaginationControls(allSavedData);
         }
     });
-
 
     async function loadOrderData() {
         fetch('https://www.hangknife.com/api/base/buff/orderPrice').then(function (response) {

@@ -6,6 +6,7 @@ let buyOrder = null;
 let clickBtn = false;
 let autoBuy = false;
 let profitRate = 1
+let minAddCartPrice = 0
 const cartApi = 'https://skinport.com/api/cart'
 
 
@@ -22,7 +23,7 @@ chrome.runtime.onMessage.addListener(function (message, sender, sendResponse) {
                     if (buyOrder != null) {
                         let leastBuyerPrice = buyOrder[sale.marketHashName];
                         let formattedPrice = sale.salePrice / 100
-                        if (leastBuyerPrice != null && (formattedPrice / leastBuyerPrice) <= profitRate) {
+                        if (leastBuyerPrice != null && (formattedPrice / leastBuyerPrice) <= profitRate && formattedPrice >= minAddCartPrice) {
                             cartPrice += sale.salePrice;
                             arr.push(addItemToCart(sale))
                         }
@@ -53,6 +54,10 @@ chrome.runtime.onMessage.addListener(function (message, sender, sendResponse) {
                 break;
             case "updateProfitRate":
                 profitRate = Number(message.value) || 1
+                break
+            case "updateMinAddCartPrice":
+                minAddCartPrice = Number(message.value) || 0
+                break
             default:
                 break;
         }
@@ -133,6 +138,10 @@ function reloadCsrfAndCurrency() {
         console.log('refresh csrf:' + data.csrf)
         _csrf = data.csrf
         chrome.storage.local.set({currency: data.currency})
+
+        // 校验websocket状态
+        chrome.runtime.sendMessage({ type: "checkActiveTabAndSocket",data:data.currency });
+
     }).catch(error => {
         console.log('Error:' + error)
     })
@@ -319,6 +328,11 @@ $(document).ready(function () {
     // update profit rate
     chrome.storage.local.get('profitRate', (result) => {
         profitRate  = Number(result.profitRate) || 1
+    });
+
+    // update minAddCartPrice
+    chrome.storage.local.get('minAddCartPrice', (result) => {
+        minAddCartPrice  = Number(result.minAddCartPrice) || 0
     });
 
     // 调用cart判断是否已登录
