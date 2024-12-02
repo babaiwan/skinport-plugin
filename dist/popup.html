@@ -157,14 +157,15 @@
         <!-- Switch 开关 -->
         <div style="display: flex; align-items: center; flex: 1;">
             <!-- 输入邮箱地址 -->
-            <div>
+            <div style="display: flex">
                 <input type="text" id="emailInput" placeholder="邮箱地址">
-                <input type="text" id="profitRate" placeholder="低于求购价的多少倍,默认为1">
-                <input type="text" id="minAddCartPrice" placeholder="最低加入购物车的金额">
+                <input style="width: 125px" type="text" id="profitRate" placeholder="低于求购价的多少倍,默认为1">
+                <input style="width: 125px" type="text" id="minAddCartPrice" placeholder="最低加入购物车的金额">
             </div>
             <div style="display: flex; align-items: center; margin-left: 12px">
                 <label for="enableFeature">是否自动下单:</label>
                 <input type="checkbox" id="enableFeature" checked>
+                <button id="reloadOrder">重新加载求购数据</button>
             </div>
         </div>
     </div>

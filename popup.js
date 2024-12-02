@@ -179,6 +179,10 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     });
 
+    document.getElementById('reloadOrder').addEventListener('click',()=>{
+        loadOrderData()
+    })
+
     // 监听搜索按钮点击事件
     document.getElementById('searchButton').addEventListener('click', () => {
         const searchTerm = document.getElementById('searchInput').value.trim().toLowerCase(); // 获取用户输入的搜索关键词

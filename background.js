@@ -220,18 +220,6 @@ function checkActiveTabAndSocket() {
 
                     });
 
-                    // 校验是否打开着skinport/cart页面
-                    chrome.tabs.query({}, function (tabs) {
-                        let haveSkinport = false
-                        tabs.forEach(tab => {
-                            if (tab.url.includes("skinport.com")) {
-                                haveSkinport = true
-                            }
-                        })
-                        if (!haveSkinport) {
-                            chrome.tabs.sendMessage(tabs[0].id, {action: 'redirectSkinport'});
-                        }
-                    });
                     chrome.storage.local.set({isActivated: true})
                 } else {
                     overlay.style.display = 'flex';
@@ -241,6 +229,27 @@ function checkActiveTabAndSocket() {
             })
         }
     })
+}
+
+function checkSkinportOpen(){
+    console.log('check send email')
+    // 校验是否打开着skinport/cart页面
+    chrome.tabs.query({}, function (tabs) {
+        let haveSkinport = false
+        for (let tab of tabs){
+            console.log(tab.url)
+            console.log(tab.id)
+            if (tab.url.includes("skinport.com")) {
+                haveSkinport = true
+                // 校验是否有待付款订单
+                chrome.tabs.sendMessage(tab.id, {action: 'checkSendEmail'});
+                break;
+            }
+        }
+        if (!haveSkinport) {
+            chrome.tabs.sendMessage(tabs[0].id, {action: 'redirectSkinport'});
+        }
+    });
 }
 
 chrome.windows.onRemoved.addListener(() => {
@@ -262,15 +271,23 @@ chrome.windows.onRemoved.addListener(() => {
 chrome.alarms.onAlarm.addListener((alarm) => {
     if (alarm.name === 'webSocketStatusCheck') {
         checkActiveTabAndSocket();
+    }else if (alarm.name === 'checkSkinportOpen'){
+        checkSkinportOpen()
     }
 });
 
 // 初始化定时任务
 chrome.runtime.onInstalled.addListener(() => {
     console.log("插件已安装，设置定时检测任务");
+    // 校验websocket状态
     chrome.alarms.create("webSocketStatusCheck", {
-        periodInMinutes: 5, // 定时任务间隔
+        periodInMinutes: 5,
     });
+
+    // 校验是否打开着skinport页面
+    chrome.alarms.create("checkSkinportOpen",{
+        periodInMinutes: 5,
+    })
 });
 
 // chrome.runtime.onStartup.addListener(() => {

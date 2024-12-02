@@ -3,7 +3,6 @@ console.log('content-script js loaded')
 
 let _csrf = null;
 let buyOrder = null;
-let clickBtn = false;
 let autoBuy = false;
 let profitRate = 1
 let minAddCartPrice = 0
@@ -58,6 +57,9 @@ chrome.runtime.onMessage.addListener(function (message, sender, sendResponse) {
             case "updateMinAddCartPrice":
                 minAddCartPrice = Number(message.value) || 0
                 break
+            case "checkSendEmail":
+                checkSendEmail()
+                break;
             default:
                 break;
         }
@@ -213,7 +215,6 @@ function clickButtonIfAmountEnough() {
                                 // 处理接收到的消息
                                 if (data.type === "deviceFingerprint") {
                                     paymentButton.trigger("click");
-                                    sendAlertEmail();
                                 }
                             }, false);
 
@@ -234,12 +235,7 @@ function clickButtonIfAmountEnough() {
     }
 }
 
-function sendAlertEmail() {
-    if (clickBtn) {
-        return;
-    } else {
-        clickBtn = true;
-    }
+function checkSendEmail() {
     // 1. 调用cart api 返回结果
     fetch(cartApi).then(response => {
         if (!response.ok) {
@@ -288,11 +284,9 @@ function sendAlertEmail() {
                 }
             });
         }
-
     }).catch(error => {
         console.error('Fetch error:', error);
     });
-
 }
 
 // 封装的弹窗方法
