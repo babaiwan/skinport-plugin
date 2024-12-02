@@ -25,6 +25,8 @@ chrome.runtime.onMessage.addListener(function (message, sender, sendResponse) {
                         if (leastBuyerPrice != null && (formattedPrice / leastBuyerPrice) <= profitRate && formattedPrice >= minAddCartPrice) {
                             cartPrice += sale.salePrice;
                             arr.push(addItemToCart(sale))
+                        }else{ // TODO 满足自定义规则:特殊磨损/模板
+
                         }
                     } else {
                         console.log('BuyOrder is null')

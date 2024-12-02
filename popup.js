@@ -183,6 +183,20 @@ document.addEventListener('DOMContentLoaded', () => {
         loadOrderData()
     })
 
+    document.getElementById('exportOrderData').addEventListener('click',()=>{
+        exportJSON('求购数据')
+    })
+
+    // 绑定按钮事件
+    document.getElementById('importOrderData').addEventListener('click', function() {
+        importJSON(function (savedData) {
+            // 可以在这里处理导入后的数据，比如保存到浏览器存储
+            allSavedData = savedData
+            chrome.storage.local.set({savedData: savedData});
+            alert('导入成功!')
+        });
+    });
+
     // 监听搜索按钮点击事件
     document.getElementById('searchButton').addEventListener('click', () => {
         const searchTerm = document.getElementById('searchInput').value.trim().toLowerCase(); // 获取用户输入的搜索关键词
@@ -261,7 +275,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 const currentPrice = priceCell.textContent;
 
                 // 显示输入框来编辑价格
-                priceCell.innerHTML = `<input type="text" value="${currentPrice}">`;
+                priceCell.innerHTML = `<input style="width: 105px" type="text" value="${currentPrice}">`;
 
                 // 隐藏编辑按钮，显示保存按钮
                 editButton.style.display = 'none';
@@ -307,6 +321,66 @@ document.addEventListener('DOMContentLoaded', () => {
             allSavedData = savedData
             chrome.storage.local.set({savedData: savedData});
         });
+    }
+
+    function exportJSON(fileName) {
+        chrome.storage.local.get('savedData', (result) => {
+            let savedData = result.savedData || {};
+            const blob = new Blob([JSON.stringify(savedData, null, 2)], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = fileName || 'data.json';
+            a.click();
+            URL.revokeObjectURL(url);
+        });
+    }
+
+    // 导入 JSON 文件的函数
+    function importJSON(callback) {
+        const input = document.createElement('input');
+        input.type = 'file';
+        input.accept = '.json';  // 限制只选择 .json 文件
+
+        input.addEventListener('change', (event) => {
+            const file = event.target.files[0];
+            if (file) {
+                const reader = new FileReader();
+                reader.onload = function (e) {
+                    try {
+                        const fileContent = e.target.result;
+
+                        // 校验文件内容是否为有效的 JSON
+                        const jsonData = validateJSON(fileContent);
+
+                        if (jsonData) {
+                            // 如果校验通过，调用回调函数处理数据
+                            callback(jsonData);
+                        } else {
+                            alert('文件内容无效，无法解析为 JSON 格式。');
+                        }
+                    } catch (error) {
+                        console.error('文件读取错误:', error);
+                        alert('文件读取失败。');
+                    }
+                };
+                reader.readAsText(file);
+            }
+        });
+
+        input.click();  // 模拟点击 input 让用户选择文件
+    }
+
+// JSON 校验函数
+    function validateJSON(content) {
+        try {
+            return JSON.parse(content);
+            // 这里可以进行额外的校验，例如检查特定字段
+            // 例如：检查是否有必需的字段
+        } catch (error) {
+            alert('导入失败,无效的json')
+            return null;  // 如果 JSON 解析失败，返回 null
+        }
     }
 
     function deleteSavedData(marketHashName) {
