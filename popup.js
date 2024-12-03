@@ -326,9 +326,9 @@ document.addEventListener('DOMContentLoaded', () => {
             // 创建工作表并转化为 Excel 格式，设置 header: false 以避免列头
             const ws = XLSX.utils.aoa_to_sheet(formattedData);
 
-            // 设置列宽 (第一列宽度为 20，第二列宽度为 10)
+            // 设置列宽 (第一列宽度为 50，第二列宽度为 10)
             ws['!cols'] = [
-                { wch: 20 },  // 第一列宽度设置为 20
+                { wch: 50 },  // 第一列宽度设置为 50
                 { wch: 10 }   // 第二列宽度设置为 10
             ];
 
