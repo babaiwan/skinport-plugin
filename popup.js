@@ -11,21 +11,6 @@ document.addEventListener('DOMContentLoaded', () => {
     const pageSize = 4;
     const maxPageButtons = 5;
 
-    // 每次打开插件 刷新csrf
-    chrome.tabs.query({active: true, currentWindow: true}, (tabs) => {
-        const tabId = tabs[0].id;
-
-        // 向 content-script 发送消息
-        chrome.tabs.sendMessage(tabId, {action: 'reloadCsrfAndCurrency'}, (response) => {
-            // 处理 content-script 返回的回调
-            if (response && response.data) {
-                console.log('Received currency:', response);
-            } else {
-                console.log('No data received from content script');
-            }
-        });
-    });
-
     // 检查插件是否已激活 授权码是否已过期
     chrome.storage.local.get('isActivated', function (result) {
         // 校验授权码是否有效
@@ -328,24 +313,6 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     }
 
-    function setStorageData(dataObj) {
-        // 为每个要存储的对象创建一个 Promise
-        const promises = Object.keys(dataObj).map((key) => {
-            return new Promise((resolve, reject) => {
-                chrome.storage.local.set({[key]: dataObj[key]}, function () {
-                    if (chrome.runtime.lastError) {
-                        reject(chrome.runtime.lastError);  // 错误处理
-                    } else {
-                        resolve();  // 成功
-                    }
-                });
-            });
-        });
-
-        // 返回 Promise.all，确保所有存储操作完成后执行
-        return Promise.all(promises);
-    }
-
     function exportAlertData() {
         Promise.all([
             getStorageData('savedData'),            // { name1: price1 , name2:...}
@@ -491,6 +458,11 @@ document.addEventListener('DOMContentLoaded', () => {
                     'paintIndexSavedData': paintIndexRules
                 }, function() {
                     alert('数据已成功导入!');
+                    // 重新加载页面
+                    chrome.tabs.query({}, (tabs) => {
+                        const targetUrl = 'https://skinport.com/zh/cart';  // 设置重定向的目标 URL
+                        chrome.tabs.update(tabs[0].id, {url: targetUrl})
+                    });
                 });
             };
 
