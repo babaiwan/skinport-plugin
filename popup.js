@@ -7,7 +7,6 @@ document.addEventListener('DOMContentLoaded', () => {
     const activateBtn = document.getElementById('activateBtn');
     const activationCodeInput = document.getElementById('activationCode');
 
-    let allSavedData = {};  // 存储所有的数据，以便在搜索时进行过滤
     let currentPage = 1;
     const pageSize = 4;
     const maxPageButtons = 5;
@@ -184,35 +183,31 @@ document.addEventListener('DOMContentLoaded', () => {
     })
 
     document.getElementById('exportOrderData').addEventListener('click',()=>{
-        exportJSON('求购数据')
+        exportAlertData()
     })
 
     // 绑定按钮事件
     document.getElementById('importOrderData').addEventListener('click', function() {
-        importJSON(function (savedData) {
-            // 可以在这里处理导入后的数据，比如保存到浏览器存储
-            allSavedData = savedData
-            chrome.storage.local.set({savedData: savedData});
-            alert('导入成功!')
-        });
+        importAlertData();
     });
 
     // 监听搜索按钮点击事件
     document.getElementById('searchButton').addEventListener('click', () => {
         const searchTerm = document.getElementById('searchInput').value.trim().toLowerCase(); // 获取用户输入的搜索关键词
-
-        if (searchTerm) {
-            const filteredData = Object.entries(allSavedData).filter(([key, value]) => {
-                return key.toLowerCase().includes(searchTerm); // 根据键进行搜索（忽略大小写）
-            });
-
-            const filteredDataMap = Object.fromEntries(filteredData); // 转回对象格式
-            displayPage(filteredDataMap, 1); // 显示第一页的结果
-            addPaginationControls(filteredDataMap); // 更新分页
-        } else {
-            displayPage(allSavedData, 1); // 如果搜索框为空，则显示所有数据
-            addPaginationControls(allSavedData);
-        }
+        chrome.storage.local.get('savedData', (result) => {
+            let savedData = result.savedData;
+            if (searchTerm) {
+                const filteredData = Object.entries(savedData).filter(([key, value]) => {
+                    return key.toLowerCase().includes(searchTerm); // 根据键进行搜索（忽略大小写）
+                });
+                const filteredDataMap = Object.fromEntries(filteredData); // 转回对象格式
+                displayPage(filteredDataMap, 1); // 显示第一页的结果
+                addPaginationControls(filteredDataMap); // 更新分页
+            } else {
+                displayPage(savedData, 1); // 如果搜索框为空，则显示所有数据
+                addPaginationControls(savedData);
+            }
+        });
     });
 
     async function loadOrderData() {
@@ -220,7 +215,6 @@ document.addEventListener('DOMContentLoaded', () => {
             return response.json();
         }).then(function (res) {
             if (res.flag == 'T') {
-                allSavedData = res.data; // 存储所有的数据
                 chrome.storage.local.set({savedData: res.data});
                 displayPage(res.data, currentPage);
                 addPaginationControls(res.data);
@@ -318,54 +312,89 @@ document.addEventListener('DOMContentLoaded', () => {
         chrome.storage.local.get('savedData', (result) => {
             let savedData = result.savedData || {};
             savedData[marketHashName] = price;
-            allSavedData = savedData
             chrome.storage.local.set({savedData: savedData});
         });
     }
 
-    function exportJSON(fileName) {
+    function exportAlertData() {
         chrome.storage.local.get('savedData', (result) => {
-            let savedData = result.savedData || {};
-            const blob = new Blob([JSON.stringify(savedData, null, 2)], { type: 'application/json' });
+            let data = result.savedData || {};
+
+            // 转换为适合 Excel 的格式
+            const formattedData = Object.entries(data).map(([name, price]) => ([name, price]));  // 生成数组而不是对象
+
+            // 创建工作表并转化为 Excel 格式，设置 header: false 以避免列头
+            const ws = XLSX.utils.aoa_to_sheet(formattedData);
+
+            // 设置列宽 (第一列宽度为 20，第二列宽度为 10)
+            ws['!cols'] = [
+                { wch: 20 },  // 第一列宽度设置为 20
+                { wch: 10 }   // 第二列宽度设置为 10
+            ];
+
+            // 创建工作簿并添加工作表
+            const wb = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(wb, ws, "Sheet1");
+
+            // 将工作簿导出为二进制 Excel 数据
+            const wbout = XLSX.write(wb, { bookType: "xlsx", type: "binary" });
+
+            // 创建一个 Blob 对象，并使用 chrome.downloads.download API 下载文件
+            const blob = new Blob([s2ab(wbout)], { type: "application/octet-stream" });
             const url = URL.createObjectURL(blob);
-            const a = document.createElement('a');
-            a.href = url;
-            a.download = fileName || 'data.json';
-            a.click();
-            URL.revokeObjectURL(url);
+            chrome.downloads.download({
+                url: url,
+                filename: "export.xlsx", // 设置下载的文件名
+                saveAs: true
+            });
         });
     }
 
-    // 导入 JSON 文件的函数
-    function importJSON(callback) {
+    // 将二进制字符串转换为 ArrayBuffer
+    function s2ab(s) {
+        const buf = new ArrayBuffer(s.length);
+        const view = new Uint8Array(buf);
+        for (let i = 0; i < s.length; i++) {
+            view[i] = s.charCodeAt(i) & 0xFF;
+        }
+        return buf;
+    }
+
+    function importAlertData() {
         const input = document.createElement('input');
         input.type = 'file';
-        input.accept = '.json';  // 限制只选择 .json 文件
 
         input.addEventListener('change', (event) => {
             const file = event.target.files[0];
-            if (file) {
-                const reader = new FileReader();
-                reader.onload = function (e) {
-                    try {
-                        const fileContent = e.target.result;
+            if (!file) return;
 
-                        // 校验文件内容是否为有效的 JSON
-                        const jsonData = validateJSON(fileContent);
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                const data = e.target.result;
+                const workbook = XLSX.read(data, { type: 'binary' });
 
-                        if (jsonData) {
-                            // 如果校验通过，调用回调函数处理数据
-                            callback(jsonData);
-                        } else {
-                            alert('文件内容无效，无法解析为 JSON 格式。');
-                        }
-                    } catch (error) {
-                        console.error('文件读取错误:', error);
-                        alert('文件读取失败。');
+                // 获取工作表
+                const sheetName = workbook.SheetNames[0];  // 获取第一个工作表
+                const sheet = workbook.Sheets[sheetName];
+
+                // 将工作表转换为 JSON 格式
+                const jsonData = XLSX.utils.sheet_to_json(sheet, { header: 1 });  // { header: 1 } 表示每一行作为数组，第一行作为字段
+                console.log(jsonData);
+
+                // 将 jsonData 转换为对象 { key: value }
+                const savedData = jsonData.reduce((acc, row) => {
+                    if (row.length >= 2) {  // 确保每一行有至少两列
+                        acc[row[0]] = row[1];  // 第一列为 key，第二列为 value
                     }
-                };
-                reader.readAsText(file);
-            }
+                    return acc;
+                }, {});
+
+                console.log(savedData);  // 输出转换后的对象
+
+                // 保存到 chrome storage
+                chrome.storage.local.set({ savedData: savedData });
+            };
+            reader.readAsBinaryString(file);  // 读取文件为二进制格式
         });
 
         input.click();  // 模拟点击 input 让用户选择文件
@@ -387,7 +416,6 @@ document.addEventListener('DOMContentLoaded', () => {
         chrome.storage.local.get('savedData', (result) => {
             let savedData = result.savedData || {};
             delete savedData[marketHashName];
-            delete allSavedData[marketHashName]
             chrome.storage.local.set({savedData: savedData});
         });
     }

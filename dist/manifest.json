@@ -33,7 +33,8 @@
     "scripting",
     "storage",
     "scripting",
-    "alarms"
+    "alarms",
+    "downloads"
   ],
   "host_permissions": [
     "https://skinport.com/*"
