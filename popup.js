@@ -12,11 +12,11 @@ document.addEventListener('DOMContentLoaded', () => {
     const maxPageButtons = 5;
 
     // 每次打开插件 刷新csrf
-    chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
+    chrome.tabs.query({active: true, currentWindow: true}, (tabs) => {
         const tabId = tabs[0].id;
 
         // 向 content-script 发送消息
-        chrome.tabs.sendMessage(tabId, { action: 'reloadCsrfAndCurrency' }, (response) => {
+        chrome.tabs.sendMessage(tabId, {action: 'reloadCsrfAndCurrency'}, (response) => {
             // 处理 content-script 返回的回调
             if (response && response.data) {
                 console.log('Received currency:', response);
@@ -157,7 +157,7 @@ document.addEventListener('DOMContentLoaded', () => {
             }
 
             tabs.forEach((tab) => {
-                chrome.tabs.sendMessage(tab.id, {'action':'updateProfitRate',value:profitRate});
+                chrome.tabs.sendMessage(tab.id, {'action': 'updateProfitRate', value: profitRate});
             });
         });
 
@@ -173,21 +173,21 @@ document.addEventListener('DOMContentLoaded', () => {
             }
 
             tabs.forEach((tab) => {
-                chrome.tabs.sendMessage(tab.id, {'action':'updateMinAddCartPrice',value:minAddCartPrice});
+                chrome.tabs.sendMessage(tab.id, {'action': 'updateMinAddCartPrice', value: minAddCartPrice});
             });
         });
     });
 
-    document.getElementById('reloadOrder').addEventListener('click',()=>{
+    document.getElementById('reloadOrder').addEventListener('click', () => {
         loadOrderData()
     })
 
-    document.getElementById('exportOrderData').addEventListener('click',()=>{
+    document.getElementById('exportOrderData').addEventListener('click', () => {
         exportAlertData()
     })
 
     // 绑定按钮事件
-    document.getElementById('importOrderData').addEventListener('click', function() {
+    document.getElementById('importOrderData').addEventListener('click', function () {
         importAlertData();
     });
 
@@ -316,37 +316,109 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     }
 
-    function exportAlertData() {
-        chrome.storage.local.get('savedData', (result) => {
-            let data = result.savedData || {};
-
-            // 转换为适合 Excel 的格式
-            const formattedData = Object.entries(data).map(([name, price]) => ([name, price]));  // 生成数组而不是对象
-
-            // 创建工作表并转化为 Excel 格式，设置 header: false 以避免列头
-            const ws = XLSX.utils.aoa_to_sheet(formattedData);
-
-            // 设置列宽 (第一列宽度为 50，第二列宽度为 10)
-            ws['!cols'] = [
-                { wch: 50 },  // 第一列宽度设置为 50
-                { wch: 10 }   // 第二列宽度设置为 10
-            ];
-
-            // 创建工作簿并添加工作表
-            const wb = XLSX.utils.book_new();
-            XLSX.utils.book_append_sheet(wb, ws, "Sheet1");
-
-            // 将工作簿导出为二进制 Excel 数据
-            const wbout = XLSX.write(wb, { bookType: "xlsx", type: "binary" });
-
-            // 创建一个 Blob 对象，并使用 chrome.downloads.download API 下载文件
-            const blob = new Blob([s2ab(wbout)], { type: "application/octet-stream" });
-            const url = URL.createObjectURL(blob);
-            chrome.downloads.download({
-                url: url,
-                filename: "export.xlsx", // 设置下载的文件名
-                saveAs: true
+    function getStorageData(keys) {
+        return new Promise((resolve, reject) => {
+            chrome.storage.local.get(keys, (result) => {
+                if (chrome.runtime.lastError) {
+                    reject(chrome.runtime.lastError);
+                } else {
+                    resolve(result);
+                }
             });
+        });
+    }
+
+    function setStorageData(dataObj) {
+        // 为每个要存储的对象创建一个 Promise
+        const promises = Object.keys(dataObj).map((key) => {
+            return new Promise((resolve, reject) => {
+                chrome.storage.local.set({[key]: dataObj[key]}, function () {
+                    if (chrome.runtime.lastError) {
+                        reject(chrome.runtime.lastError);  // 错误处理
+                    } else {
+                        resolve();  // 成功
+                    }
+                });
+            });
+        });
+
+        // 返回 Promise.all，确保所有存储操作完成后执行
+        return Promise.all(promises);
+    }
+
+    function exportAlertData() {
+        Promise.all([
+            getStorageData('savedData'),            // { name1: price1 , name2:...}
+            getStorageData('paintWearSavedData'),   // { name1:{minPaintWear:0,maxPaintWear:0.03,price:11}, name2:... }
+            getStorageData('paintIndexSavedData')   // { name1:{paintIndexArr:[879,888],price:25} }
+        ]).then(([savedData, paintWearSavedData, paintIndexSavedData]) => {
+            // 确保我们获取到了两个数据
+            if (savedData && paintWearSavedData && paintIndexSavedData) {
+                const generalRules = savedData.savedData || {};  // 默认空对象以防数据为空
+                const paintWearRules = paintWearSavedData.paintWearSavedData || {};  // 默认空对象
+                const paintIndexRules = paintIndexSavedData.paintIndexSavedData || {};  // 默认空对象
+
+                // 转换为适合 Excel 的格式
+                const generalData = Object.entries(generalRules).map(([name, price]) => ([name, price]));  // 生成数组而不是对象
+
+                // 处理第二个 sheet (磨损规则)
+                const paintWearData = Object.entries(paintWearRules).map(([name, {
+                    minPaintWear,
+                    maxPaintWear,
+                    price
+                }]) => {
+                    return [name, minPaintWear, maxPaintWear, price];
+                });
+
+                // 处理第三个 sheet (模板规则)，将 paintIndexArr 中的每个索引与 name 和 price 配对
+                const paintIndexData = Object.entries(paintIndexRules).map(([name, { paintIndexArr, price }]) => {
+                    // 将 paintIndexArr 转换为逗号分隔的字符串
+                    const paintIndexStr = paintIndexArr.join(',');
+                    return [name, paintIndexStr, price];
+                });
+
+
+                // 创建工作表并转化为 Excel 格式，设置 header: false 以避免列头
+                const wsGeneral = XLSX.utils.aoa_to_sheet(generalData);
+                const wsPtWear = XLSX.utils.aoa_to_sheet(paintWearData);
+                const wsPtIndex = XLSX.utils.aoa_to_sheet(paintIndexData);
+
+                // 设置列宽 (第一列宽度为 20，第二列宽度为 10)
+                wsGeneral['!cols'] = [
+                    {wch: 50},  // 第一列宽度设置为 20
+                    {wch: 10}   // 第二列宽度设置为 10
+                ];
+                wsPtWear['!cols'] = [
+                    {wch: 50},  // 第一列宽度设置为 20
+                    {wch: 10}   // 第二列宽度设置为 10
+                ];
+                wsPtIndex['!cols'] = [
+                    {wch: 50},  // 第一列宽度设置为 20
+                    {wch: 10}   // 第二列宽度设置为 10
+                ];
+
+                // 创建工作簿并添加工作表
+                const wb = XLSX.utils.book_new();
+                XLSX.utils.book_append_sheet(wb, wsGeneral, "通用规则");
+                XLSX.utils.book_append_sheet(wb, wsPtWear, "磨损规则");
+                XLSX.utils.book_append_sheet(wb, wsPtIndex, "模板规则");
+
+                // 将工作簿导出为二进制 Excel 数据
+                const wbout = XLSX.write(wb, {bookType: "xlsx", type: "binary"});
+
+                // 创建一个 Blob 对象，并使用 chrome.downloads.download API 下载文件
+                const blob = new Blob([s2ab(wbout)], {type: "application/octet-stream"});
+                const url = URL.createObjectURL(blob);
+                chrome.downloads.download({
+                    url: url,
+                    filename: "export.xlsx", // 设置下载的文件名
+                    saveAs: true
+                });
+            } else {
+                alert('未能从本地存储获取数据');
+            }
+        }).catch((error) => {
+            console.error('获取数据失败:', error);
         });
     }
 
@@ -369,31 +441,63 @@ document.addEventListener('DOMContentLoaded', () => {
             if (!file) return;
 
             const reader = new FileReader();
-            reader.onload = function(e) {
+
+            reader.onload = function (e) {
                 const data = e.target.result;
-                const workbook = XLSX.read(data, { type: 'binary' });
+                const workbook = XLSX.read(data, {type: 'binary'});
 
                 // 获取工作表
-                const sheetName = workbook.SheetNames[0];  // 获取第一个工作表
-                const sheet = workbook.Sheets[sheetName];
+                const wsGeneral = workbook.Sheets['通用规则'];
+                const wsPtWear = workbook.Sheets['磨损规则'];
+                const wsPtIndex = workbook.Sheets['模板规则'];
 
-                // 将工作表转换为 JSON 格式
-                const jsonData = XLSX.utils.sheet_to_json(sheet, { header: 1 });  // { header: 1 } 表示每一行作为数组，第一行作为字段
-                console.log(jsonData);
+                // 解析工作表数据
+                const generalData = XLSX.utils.sheet_to_json(wsGeneral, {header: 1, defval: ''});  // 使用 header: 1 解析为二维数组
+                const paintWearData = XLSX.utils.sheet_to_json(wsPtWear, {header: 1, defval: ''});
+                const paintIndexData = XLSX.utils.sheet_to_json(wsPtIndex, {header: 1, defval: ''});
 
-                // 将 jsonData 转换为对象 { key: value }
-                const savedData = jsonData.reduce((acc, row) => {
-                    if (row.length >= 2) {  // 确保每一行有至少两列
-                        acc[row[0]] = row[1];  // 第一列为 key，第二列为 value
+                // 解析并重构数据
+                const generalRules = generalData.reduce((acc, row) => {
+                    const [name, price] = row;
+                    if (name && price) {
+                        acc[name] = price;  // 将 name 作为键，price 作为值
                     }
                     return acc;
                 }, {});
 
-                console.log(savedData);  // 输出转换后的对象
+                const paintWearRules = paintWearData.reduce((acc, row) => {
+                    const [name, minPaintWear, maxPaintWear, price] = row;
+                    if (name && minPaintWear && maxPaintWear && price) {
+                        acc[name] = {minPaintWear, maxPaintWear, price};
+                    }
+                    return acc;
+                }, {});
 
-                // 保存到 chrome storage
-                chrome.storage.local.set({ savedData: savedData });
+                const paintIndexRules = paintIndexData.reduce((acc, row) => {
+                    const [name, paintIndexStr, price] = row;
+
+                    // 确保 name、paintIndex 和 price 都存在
+                    if (name && paintIndexStr && price) {
+                        const paintIndexArr = paintIndexStr.split(',').map(index => parseInt(index.trim()));  // 将逗号分隔的字符串转为数组
+
+                        acc[name] = { paintIndexArr, price };
+                    }
+                    return acc;
+                }, {});
+
+                chrome.storage.local.set({
+                    'savedData': generalRules ,
+                    'paintWearSavedData': paintWearRules ,
+                    'paintIndexSavedData': paintIndexRules
+                }, function() {
+                    alert('数据已成功导入!');
+                });
             };
+
+            reader.onerror = function (error) {
+                console.error('文件读取错误:', error);
+            };
+
             reader.readAsBinaryString(file);  // 读取文件为二进制格式
         });
 
