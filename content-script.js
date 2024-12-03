@@ -3,11 +3,25 @@ console.log('content-script js loaded')
 
 let _csrf = null;
 let buyOrder = null;
+let paintWearOrder = null;
+let paintIndexOrder = null;
 let autoBuy = false;
 let profitRate = 1
 let minAddCartPrice = 0
 const cartApi = 'https://skinport.com/api/cart'
 
+
+function getStorageData(keys) {
+    return new Promise((resolve, reject) => {
+        chrome.storage.local.get(keys, (result) => {
+            if (chrome.runtime.lastError) {
+                reject(chrome.runtime.lastError);
+            } else {
+                resolve(result[keys]);
+            }
+        });
+    });
+}
 
 // 监听来自 background.js 的消息
 chrome.runtime.onMessage.addListener(function (message, sender, sendResponse) {
@@ -19,18 +33,33 @@ chrome.runtime.onMessage.addListener(function (message, sender, sendResponse) {
                 let cartPrice = 0;
                 let arr = []
                 message.arr.forEach(sale => {
-                    if (buyOrder != null) {
+                    let formattedPrice = sale.salePrice / 100
+                    if (buyOrder != null && buyOrder[sale.marketHashName]) {
                         let leastBuyerPrice = buyOrder[sale.marketHashName];
-                        let formattedPrice = sale.salePrice / 100
-                        if (leastBuyerPrice != null && (formattedPrice / leastBuyerPrice) <= profitRate && formattedPrice >= minAddCartPrice) {
+                        if (leastBuyerPrice){
+                            if (leastBuyerPrice != null && (formattedPrice / leastBuyerPrice) <= profitRate && formattedPrice >= minAddCartPrice) {
+                                cartPrice += sale.salePrice;
+                                arr.push(addItemToCart(sale))
+                            }
+                        }
+                    }
+
+                    if(paintWearOrder != null && paintWearOrder[sale.marketHashName]){
+                        if (sale.wear > paintWearOrder[sale.marketHashName].minPaintWear && sale.wear < paintWearOrder[sale.marketHashName].maxPaintWear && formattedPrice <= paintWearOrder[sale.marketHashName]){
                             cartPrice += sale.salePrice;
                             arr.push(addItemToCart(sale))
-                        }else{ // TODO 满足自定义规则:特殊磨损/模板
-
                         }
-                    } else {
-                        console.log('BuyOrder is null')
                     }
+
+                    if(paintIndexOrder != null && paintIndexOrder[sale.marketHashName]){
+                        let paintIndexArr = paintIndexOrder[sale.marketHashName].paintIndexArr
+                        let pattern = sale.pattern
+                        if (pattern && paintIndexArr.indexOf(pattern) !== -1 && formattedPrice <= paintIndexOrder[sale.marketHashName].price){
+                            cartPrice += sale.salePrice;
+                            arr.push(addItemToCart(sale))
+                        }
+                    }
+
                 });
 
                 if (arr.length > 0) {
@@ -347,7 +376,19 @@ $(document).ready(function () {
         buyOrder = result.savedData;
     });
 
+    // 初始化加载数据
+    Promise.all([
+        getStorageData('savedData'),            // { name1: price1 , name2:...}
+        getStorageData('paintWearSavedData'),   // { name1:{minPaintWear:0,maxPaintWear:0.03,price:11}, name2:... }
+        getStorageData('paintIndexSavedData')   // { name1:{paintIndexArr:[879,888],price:25} }
+    ]).then(([savedData, paintWearSavedData, paintIndexSavedData]) => {
+        buyOrder = savedData
+        paintWearOrder = paintWearSavedData
+        paintIndexOrder = paintIndexSavedData
+    })
+
     reloadCsrfAndCurrency()
+
     addObserver()
 
 });
