@@ -314,7 +314,7 @@ function showAutoDisappearPopup(message, duration = 3000) {
 
 $(document).ready(function () {
     reloadCsrfAndCurrency()
-    if (window.location.href === "skinport.com") {
+    if (window.location.host === "skinport.com") {
         addObserver()
         // 调用cart判断是否已登录
         fetch(cartApi).then(response => {
