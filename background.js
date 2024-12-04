@@ -237,12 +237,9 @@ function checkSkinportOpen(){
     chrome.tabs.query({}, function (tabs) {
         let haveSkinport = false
         for (let tab of tabs){
-            console.log(tab.url)
-            console.log(tab.id)
             if (tab.url.includes("skinport.com")) {
                 haveSkinport = true
                 // 校验是否有待付款订单
-                chrome.tabs.sendMessage(tab.id, {action: 'checkSendEmail'});
                 break;
             }
         }

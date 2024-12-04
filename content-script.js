@@ -10,7 +10,6 @@ let profitRate = 1
 let minAddCartPrice = 0
 const cartApi = 'https://skinport.com/api/cart'
 
-
 function getStorageData(keys) {
     return new Promise((resolve, reject) => {
         chrome.storage.local.get(keys, (result) => {
@@ -36,7 +35,7 @@ chrome.runtime.onMessage.addListener(function (message, sender, sendResponse) {
                     let formattedPrice = sale.salePrice / 100
                     if (buyOrder != null && buyOrder[sale.marketHashName]) {
                         let leastBuyerPrice = buyOrder[sale.marketHashName];
-                        if (leastBuyerPrice){
+                        if (leastBuyerPrice) {
                             if (leastBuyerPrice != null && (formattedPrice / leastBuyerPrice) <= profitRate && formattedPrice >= minAddCartPrice) {
                                 cartPrice += sale.salePrice;
                                 arr.push(addItemToCart(sale))
@@ -44,17 +43,17 @@ chrome.runtime.onMessage.addListener(function (message, sender, sendResponse) {
                         }
                     }
 
-                    if(paintWearOrder != null && paintWearOrder[sale.marketHashName]){
-                        if (sale.wear > paintWearOrder[sale.marketHashName].minPaintWear && sale.wear < paintWearOrder[sale.marketHashName].maxPaintWear && formattedPrice <= paintWearOrder[sale.marketHashName]){
+                    if (paintWearOrder != null && paintWearOrder[sale.marketHashName]) {
+                        if (sale.wear > paintWearOrder[sale.marketHashName].minPaintWear && sale.wear < paintWearOrder[sale.marketHashName].maxPaintWear && formattedPrice <= paintWearOrder[sale.marketHashName]) {
                             cartPrice += sale.salePrice;
                             arr.push(addItemToCart(sale))
                         }
                     }
 
-                    if(paintIndexOrder != null && paintIndexOrder[sale.marketHashName]){
+                    if (paintIndexOrder != null && paintIndexOrder[sale.marketHashName]) {
                         let paintIndexArr = paintIndexOrder[sale.marketHashName].paintIndexArr
                         let pattern = sale.pattern
-                        if (pattern && paintIndexArr.indexOf(pattern) !== -1 && formattedPrice <= paintIndexOrder[sale.marketHashName].price){
+                        if (pattern && paintIndexArr.indexOf(pattern) !== -1 && formattedPrice <= paintIndexOrder[sale.marketHashName].price) {
                             cartPrice += sale.salePrice;
                             arr.push(addItemToCart(sale))
                         }
@@ -88,8 +87,8 @@ chrome.runtime.onMessage.addListener(function (message, sender, sendResponse) {
             case "updateMinAddCartPrice":
                 minAddCartPrice = Number(message.value) || 0
                 break
-            case "checkSendEmail":
-                checkSendEmail()
+            case "sendAlertEmail":
+                sendAlertEmail(message.data)
                 break;
             default:
                 break;
@@ -173,7 +172,7 @@ function reloadCsrfAndCurrency() {
         chrome.storage.local.set({currency: data.currency})
 
         // 校验websocket状态
-        chrome.runtime.sendMessage({ type: "checkActiveTabAndSocket",data:data.currency });
+        chrome.runtime.sendMessage({type: "checkActiveTabAndSocket", data: data.currency});
 
     }).catch(error => {
         console.log('Error:' + error)
@@ -266,57 +265,22 @@ function clickButtonIfAmountEnough() {
     }
 }
 
-function checkSendEmail() {
-    // 1. 调用cart api 返回结果
-    fetch(cartApi).then(response => {
-        if (!response.ok) {
-            throw new Error('Network response was not ok');
+function sendAlertEmail(paymentUrl) {
+    chrome.storage.local.get('email', (data) => {
+        if (data.email) {
+            fetch('https://www.hangknife.com/api/base/sendPaymentEmail', {
+                method: 'POST', // 请求方法
+                headers: {
+                    'Content-Type': 'application/json', // 请求头，表明发送的数据是 JSON 格式
+                },
+                body: JSON.stringify({
+                    receiverEmail: data.email,
+                    paymentUrl: paymentUrl
+                }) // 请求体，通常是字符串化的 JSON 对象
+            }).then(response => response.json()) // 解析响应为 JSON
+                .then(data => console.log(data)) // 处理响应数据
+                .catch(error => console.error('Error:', error)); // 捕获错误
         }
-        return response.json(); // 返回一个Promise
-    }).then(json => {
-        // {
-        //   "cart": [],
-        //   "openOrders": [
-        //     {
-        //       "id": 7386740,
-        //       "currency": "CNY",
-        //       "price": 220377,
-        //       "sales": 1,
-        //       "createdAt": "2024-11-27T11:35:12.864Z"
-        //     }
-        //   ]
-        // }
-        let totalPrice = 0;
-        let openOrders = json.result.openOrders;
-        for (let order of openOrders) {
-            totalPrice += order.price / 100
-        }
-
-        if (openOrders.length > 0) {
-            chrome.storage.local.get('email', (data) => {
-                if (data.email) {
-                    const params = new URLSearchParams({
-                        receiverEmail: data.email,
-                        totalCounts: openOrders.length,
-                        totalPrice: totalPrice
-                    }).toString();
-
-                    const apiUrl = 'https://www.hangknife.com/api/base/sendEmail';
-                    fetch(`${apiUrl}?${params}`).then(response => {
-                        if (!response.ok) {
-                            throw new Error('Network response was not ok');
-                        }
-                        return response.json(); // 返回一个Promise
-                    }).then(json => {
-                        console.log('Do Send Email')
-                    }).catch(error => {
-                        console.error('Fetch error:', error);
-                    });
-                }
-            });
-        }
-    }).catch(error => {
-        console.error('Fetch error:', error);
     });
 }
 
@@ -349,46 +313,41 @@ function showAutoDisappearPopup(message, duration = 3000) {
 }
 
 $(document).ready(function () {
-
-    // update profit rate
-    chrome.storage.local.get('profitRate', (result) => {
-        profitRate  = Number(result.profitRate) || 1
-    });
-
-    // update minAddCartPrice
-    chrome.storage.local.get('minAddCartPrice', (result) => {
-        minAddCartPrice  = Number(result.minAddCartPrice) || 0
-    });
-
-    // 调用cart判断是否已登录
-    fetch(cartApi).then(response => {
-        if (!response.ok) {
-            throw new Error('Network response was not ok');
-        }
-        return response.json(); // 返回一个Promise
-    }).then(json => {
-        if (json.success === false) {
-            showAutoDisappearPopup('Skinport插件加载失败:尚未登陆,请登陆后刷新页面!', 10 * 1000); // 10秒后消失
-        }
-    })
-
-    chrome.storage.local.get('savedData', (result) => {
-        buyOrder = result.savedData;
-    });
-
-    // 初始化加载数据
-    Promise.all([
-        getStorageData('savedData'),            // { name1: price1 , name2:...}
-        getStorageData('paintWearSavedData'),   // { name1:{minPaintWear:0,maxPaintWear:0.03,price:11}, name2:... }
-        getStorageData('paintIndexSavedData')   // { name1:{paintIndexArr:[879,888],price:25} }
-    ]).then(([savedData, paintWearSavedData, paintIndexSavedData]) => {
-        buyOrder = savedData
-        paintWearOrder = paintWearSavedData
-        paintIndexOrder = paintIndexSavedData
-    })
-
     reloadCsrfAndCurrency()
+    if (window.location.href === "skinport.com") {
+        addObserver()
+        // 调用cart判断是否已登录
+        fetch(cartApi).then(response => {
+            if (!response.ok) {
+                throw new Error('Network response was not ok');
+            }
+            return response.json(); // 返回一个Promise
+        }).then(json => {
+            if (json.success === false) {
+                showAutoDisappearPopup('Skinport插件加载失败:尚未登陆,请登陆后刷新页面!', 10 * 1000); // 10秒后消失
+            }
+        })
 
-    addObserver()
+        // 初始化加载数据
+        // update profit rate
+        chrome.storage.local.get('profitRate', (result) => {
+            profitRate = Number(result.profitRate) || 1
+        });
+        // update minAddCartPrice
+        chrome.storage.local.get('minAddCartPrice', (result) => {
+            minAddCartPrice = Number(result.minAddCartPrice) || 0
+        });
+        Promise.all([
+            getStorageData('savedData'),            // { name1: price1 , name2:...}
+            getStorageData('paintWearSavedData'),   // { name1:{minPaintWear:0,maxPaintWear:0.03,price:11}, name2:... }
+            getStorageData('paintIndexSavedData')   // { name1:{paintIndexArr:[879,888],price:25} }
+        ]).then(([savedData, paintWearSavedData, paintIndexSavedData]) => {
+            buyOrder = savedData
+            paintWearOrder = paintWearSavedData
+            paintIndexOrder = paintIndexSavedData
+        })
+    } else if (window.location.href.indexOf('excashier.alipay.com/standard/auth.htm') !== -1) {
+        sendAlertEmail(window.location.href)
+    }
 
 });
