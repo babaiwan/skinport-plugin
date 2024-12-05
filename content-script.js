@@ -6,8 +6,8 @@ let buyOrder = null;
 let paintWearOrder = null;
 let paintIndexOrder = null;
 let autoBuy = false;
-let profitRate = 1
-let minAddCartPrice = 0
+let profitRateData = 1
+let minAddCartPriceData = 0
 const cartApi = 'https://skinport.com/api/cart'
 
 function getStorageData(keys) {
@@ -36,7 +36,7 @@ chrome.runtime.onMessage.addListener(function (message, sender, sendResponse) {
                     if (buyOrder != null && buyOrder[sale.marketHashName]) {
                         let leastBuyerPrice = buyOrder[sale.marketHashName];
                         if (leastBuyerPrice) {
-                            if (leastBuyerPrice != null && (formattedPrice / leastBuyerPrice) <= profitRate && formattedPrice >= minAddCartPrice) {
+                            if (leastBuyerPrice != null && (formattedPrice / leastBuyerPrice) <= profitRateData && formattedPrice >= minAddCartPriceData) {
                                 cartPrice += sale.salePrice;
                                 arr.push(addItemToCart(sale))
                             }
@@ -44,7 +44,7 @@ chrome.runtime.onMessage.addListener(function (message, sender, sendResponse) {
                     }
 
                     if (paintWearOrder != null && paintWearOrder[sale.marketHashName]) {
-                        if (sale.wear > paintWearOrder[sale.marketHashName].minPaintWear && sale.wear < paintWearOrder[sale.marketHashName].maxPaintWear && formattedPrice <= paintWearOrder[sale.marketHashName]) {
+                        if (sale.wear > paintWearOrder[sale.marketHashName].minPaintWear && sale.wear < paintWearOrder[sale.marketHashName].maxPaintWear && formattedPrice <= paintWearOrder[sale.marketHashName].price) {
                             cartPrice += sale.salePrice;
                             arr.push(addItemToCart(sale))
                         }
@@ -82,10 +82,10 @@ chrome.runtime.onMessage.addListener(function (message, sender, sendResponse) {
                 console.log(message.data)
                 break;
             case "updateProfitRate":
-                profitRate = Number(message.value) || 1
+                profitRateData = Number(message.value) || 1
                 break
             case "updateMinAddCartPrice":
-                minAddCartPrice = Number(message.value) || 0
+                minAddCartPriceData = Number(message.value) || 0
                 break
             case "sendAlertEmail":
                 sendAlertEmail(message.data)
@@ -314,6 +314,21 @@ function showAutoDisappearPopup(message, duration = 3000) {
 
 $(document).ready(function () {
     if (window.location.host === "skinport.com") {
+        // 初始化加载数据
+        Promise.all([
+            getStorageData('savedData'),            // { name1: price1 , name2:...}
+            getStorageData('paintWearSavedData'),   // { name1:{minPaintWear:0,maxPaintWear:0.03,price:11}, name2:... }
+            getStorageData('paintIndexSavedData'),   // { name1:{paintIndexArr:[879,888],price:25} }
+            getStorageData('profitRate'),
+            getStorageData('minAddCartPrice')
+        ]).then(([savedData, paintWearSavedData, paintIndexSavedData,profitRate,minAddCartPrice]) => {
+            buyOrder = savedData
+            paintWearOrder = paintWearSavedData
+            paintIndexOrder = paintIndexSavedData
+            profitRateData = Number(profitRate) || 1
+            minAddCartPriceData = Number(minAddCartPrice) || 0
+        })
+
         reloadCsrfAndCurrency()
         addObserver()
         // 调用cart判断是否已登录
@@ -326,25 +341,6 @@ $(document).ready(function () {
             if (json.success === false) {
                 showAutoDisappearPopup('Skinport插件加载失败:尚未登陆,请登陆后刷新页面!', 10 * 1000); // 10秒后消失
             }
-        })
-
-        // 初始化加载数据
-        // update profit rate
-        chrome.storage.local.get('profitRate', (result) => {
-            profitRate = Number(result.profitRate) || 1
-        });
-        // update minAddCartPrice
-        chrome.storage.local.get('minAddCartPrice', (result) => {
-            minAddCartPrice = Number(result.minAddCartPrice) || 0
-        });
-        Promise.all([
-            getStorageData('savedData'),            // { name1: price1 , name2:...}
-            getStorageData('paintWearSavedData'),   // { name1:{minPaintWear:0,maxPaintWear:0.03,price:11}, name2:... }
-            getStorageData('paintIndexSavedData')   // { name1:{paintIndexArr:[879,888],price:25} }
-        ]).then(([savedData, paintWearSavedData, paintIndexSavedData]) => {
-            buyOrder = savedData
-            paintWearOrder = paintWearSavedData
-            paintIndexOrder = paintIndexSavedData
         })
     } else if (window.location.href.indexOf('excashier.alipay.com/standard/auth.htm') !== -1) {
         sendAlertEmail(window.location.href)
