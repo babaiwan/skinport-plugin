@@ -278,7 +278,7 @@ chrome.runtime.onInstalled.addListener(() => {
     console.log("插件已安装，设置定时检测任务");
     // 校验websocket状态
     chrome.alarms.create("webSocketStatusCheck", {
-        periodInMinutes: 5,
+        periodInMinutes: 10,
     });
 
     // 校验是否打开着skinport页面

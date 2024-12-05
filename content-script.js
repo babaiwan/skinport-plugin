@@ -265,7 +265,7 @@ function clickButtonIfAmountEnough() {
     }
 }
 
-function sendAlertEmail(paymentUrl) {
+function sendAlertEmail(authOrderId) {
     chrome.storage.local.get('email', (data) => {
         if (data.email) {
             fetch('https://www.hangknife.com/api/base/sendPaymentEmail', {
@@ -275,7 +275,7 @@ function sendAlertEmail(paymentUrl) {
                 },
                 body: JSON.stringify({
                     receiverEmail: data.email,
-                    paymentUrl: paymentUrl
+                    authOrderId: authOrderId
                 }) // 请求体，通常是字符串化的 JSON 对象
             }).then(response => response.json()) // 解析响应为 JSON
                 .then(data => console.log(data)) // 处理响应数据
@@ -343,7 +343,10 @@ $(document).ready(function () {
             }
         })
     } else if (window.location.href.indexOf('excashier.alipay.com/standard/auth.htm') !== -1) {
-        sendAlertEmail(window.location.href)
+        const urlParams = new URLSearchParams(window.location.search); // 获取当前页面的查询字符串
+        const authOrderId = urlParams.get('auth_order_id'); // 获取 'auth_order_id' 的值
+
+        sendAlertEmail(authOrderId)
     }
 
 });
