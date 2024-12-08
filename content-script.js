@@ -14,7 +14,6 @@ var hasAlipay = false;
 var hasPaymentButton = false;
 var hasCfturnstile = false;
 var paymentButton;
-var alipaySpan;
 var cfturnstile;
 
 function getStorageData(keys) {
@@ -143,10 +142,9 @@ function addObserver() {
         console.log('Received message from iframe:' + data);
         // 处理接收到的消息
         if (data.type === "deviceFingerprint" && hasAlipay && hasCfturnstile ) {
-            alipaySpan.trigger("click");
-            console.log(alipaySpan)
             if (hasPaymentButton){
                 paymentButton.trigger("click");
+                console.log(paymentButton)
                 console.log('点击Button提交')
             }
 
@@ -157,7 +155,6 @@ function addObserver() {
 
         chrome.storage.local.get('enableFeature', (data) => {
             autoBuy = data.enableFeature
-
             if (autoBuy == undefined || autoBuy == false) {
                 return
             }
@@ -192,9 +189,8 @@ function addObserver() {
 
                                 if (node_alipaySpan.length > 0) {
                                     hasAlipay = true
-                                    alipaySpan = node_alipaySpan
+                                    node_alipaySpan.trigger("click");
                                     console.log('找到 alipaySpan 元素:', node_alipaySpan);
-                                    // alipaySpan.trigger("click");
                                 }
                                 if (node_paymentButton.length > 0) {
                                     hasPaymentButton = true
