@@ -119,6 +119,11 @@ document.addEventListener('DOMContentLoaded', () => {
         profitRateInput.value = result.profitRate || 1;
     });
 
+    chrome.storage.local.get('profit', (result) => {
+        const profitInput = document.getElementById('profit');
+        profitInput.value = result.profit || 0;
+    });
+
     chrome.storage.local.get('minAddCartPrice', (result) => {
         const minAddCartPrice = document.getElementById('minAddCartPrice');
         minAddCartPrice.value = result.minAddCartPrice || 0;
@@ -146,6 +151,24 @@ document.addEventListener('DOMContentLoaded', () => {
 
             tabs.forEach((tab) => {
                 chrome.tabs.sendMessage(tab.id, {'action': 'updateProfitRate', value: profitRate});
+            });
+        });
+
+    });
+
+
+    document.getElementById('profit').addEventListener('input', (event) => {
+        const profit = event.target.value;
+        chrome.storage.local.set({profit: profit});
+
+        chrome.tabs.query({}, function (tabs) {
+            if (tabs.length === 0) {
+                console.log("No tabs found.");
+                return;
+            }
+
+            tabs.forEach((tab) => {
+                chrome.tabs.sendMessage(tab.id, {'action': 'updateProfit', value: profit});
             });
         });
 

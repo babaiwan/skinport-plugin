@@ -7,8 +7,15 @@ let paintWearOrder = null;
 let paintIndexOrder = null;
 let autoBuy = false;
 let profitRateData = 1
+let profitData = 0;
 let minAddCartPriceData = 0
 const cartApi = 'https://skinport.com/api/cart'
+var hasAlipay = false;
+var hasPaymentButton = false;
+var hasCfturnstile = false;
+var paymentButton;
+var alipaySpan;
+var cfturnstile;
 
 function getStorageData(keys) {
     return new Promise((resolve, reject) => {
@@ -31,14 +38,16 @@ chrome.runtime.onMessage.addListener(function (message, sender, sendResponse) {
                 // 1. 添加到购物车
                 let cartPrice = 0;
                 let arr = []
-                message.arr.forEach(sale => {
+                for (let sale of message.arr){
                     let formattedPrice = sale.salePrice / 100
                     if (buyOrder != null && buyOrder[sale.marketHashName]) {
                         let leastBuyerPrice = buyOrder[sale.marketHashName];
+                        let profit = leastBuyerPrice - formattedPrice
                         if (leastBuyerPrice) {
-                            if (leastBuyerPrice != null && (formattedPrice / leastBuyerPrice) <= profitRateData && formattedPrice >= minAddCartPriceData) {
+                            if (leastBuyerPrice != null && (formattedPrice / leastBuyerPrice) <= profitRateData && formattedPrice >= minAddCartPriceData && profit >= profitData) {
                                 cartPrice += sale.salePrice;
                                 arr.push(addItemToCart(sale))
+                                continue;
                             }
                         }
                     }
@@ -47,6 +56,7 @@ chrome.runtime.onMessage.addListener(function (message, sender, sendResponse) {
                         if (sale.wear > paintWearOrder[sale.marketHashName].minPaintWear && sale.wear < paintWearOrder[sale.marketHashName].maxPaintWear && formattedPrice <= paintWearOrder[sale.marketHashName].price) {
                             cartPrice += sale.salePrice;
                             arr.push(addItemToCart(sale))
+                            continue;
                         }
                     }
 
@@ -56,10 +66,10 @@ chrome.runtime.onMessage.addListener(function (message, sender, sendResponse) {
                         if (pattern && paintIndexArr.indexOf(pattern) !== -1 && formattedPrice <= paintIndexOrder[sale.marketHashName].price) {
                             cartPrice += sale.salePrice;
                             arr.push(addItemToCart(sale))
+                            continue;
                         }
                     }
-
-                });
+                }
 
                 if (arr.length > 0) {
                     Promise.all(arr).then(responseArr => {
@@ -84,6 +94,9 @@ chrome.runtime.onMessage.addListener(function (message, sender, sendResponse) {
             case "updateProfitRate":
                 profitRateData = Number(message.value) || 1
                 break
+            case "updateProfit":
+                profitData = Number(message.value) || 0
+                break;
             case "updateMinAddCartPrice":
                 minAddCartPriceData = Number(message.value) || 0
                 break
@@ -119,6 +132,27 @@ function addItemToCart(sale) {
 
 function addObserver() {
     console.log('添加监听函数')
+
+    window.addEventListener('message', function (event) {
+        let data;
+        if (typeof event.data === 'string') {
+            data = JSON.parse(event.data); // 尝试将字符串解析为 JSON 对象
+        } else {
+            data = event.data; // 如果不是字符串，直接使用 JSON 对象
+        }
+        console.log('Received message from iframe:' + data);
+        // 处理接收到的消息
+        if (data.type === "deviceFingerprint" && hasAlipay && hasCfturnstile ) {
+            alipaySpan.trigger("click");
+            console.log(alipaySpan)
+            if (hasPaymentButton){
+                paymentButton.trigger("click");
+                console.log('点击Button提交')
+            }
+
+        }
+    }, false);
+
     try {
 
         chrome.storage.local.get('enableFeature', (data) => {
@@ -131,14 +165,63 @@ function addObserver() {
             // 创建一个观察器实例并传入回调函数
             const observer = new MutationObserver(function (mutationsList, observer) {
                 for (var mutation of mutationsList) {
-                    if (mutation.type === 'childList' && mutation.addedNodes.length > 0) {
+                    if (mutation.type === 'childList') {
                         // 检查是否添加了 checkbox 元素
                         var checkbox = $('input:checkbox');
                         if (checkbox.length > 0) {
                             // 如果checkbox已经出现，断开 MutationObserver 并执行相应操作
-                            observer.disconnect();
-                            clickButtonIfAmountEnough()
-                            return; // 结束函数
+                            let amountString = $('.SummaryItem--large .SummaryItem-value').text();
+                            const match = amountString.match(/[\d.,]+/);
+                            var amount = match ? parseFloat(match[0].replace(/,/g, '')) : 0
+                            if (amount >= 16) {
+                                // 1.点击checkbox
+                                $('input:checkbox').trigger("click");
+
+                                // 2.点击提交表单 等待加载信息 最后支付
+                                $('button:submit').trigger("click");
+                            }
+                        }
+
+                        // 出现CheckOut
+                        if (mutation.addedNodes.length > 0){
+                            mutation.addedNodes.forEach(function (node) {
+                                // 在这里检查你想要的两个元素是否被添加
+                                let node_alipaySpan = $(node).find('span.adyen-checkout__payment-method__name:contains("AliPay")');
+                                let node_paymentButton = $(node).find('span.adyen-checkout__button__text:contains("继续至 AliPay")');
+                                let node_cfturnstile = $(node).find('#cf-turnstile');
+
+                                if (node_alipaySpan.length > 0) {
+                                    hasAlipay = true
+                                    alipaySpan = node_alipaySpan
+                                    console.log('找到 alipaySpan 元素:', node_alipaySpan);
+                                    // alipaySpan.trigger("click");
+                                }
+                                if (node_paymentButton.length > 0) {
+                                    hasPaymentButton = true
+                                    paymentButton = node_paymentButton
+                                    console.log('找到 paymentButton 元素:', node_paymentButton);
+                                }
+                                if (node_cfturnstile.length > 0) {
+                                    hasCfturnstile = true
+                                    cfturnstile = node_cfturnstile
+                                    console.log('找到 cfturnstile 元素:', node_cfturnstile);
+                                }
+                            })
+                        }
+
+                        if (mutation.removedNodes.length > 0){
+                            mutation.removedNodes.forEach((removedNode) => {
+                                if (
+                                    removedNode.nodeType === Node.ELEMENT_NODE &&
+                                    removedNode.classList.contains('CommonLayout-checkout')
+                                ) {
+                                    console.log('移除Check Out,进行重置');
+                                    // 在这里触发你需要的事件
+                                    hasAlipay = false
+                                    hasPaymentButton = false
+                                    hasCfturnstile = false
+                                }
+                            });
                         }
                     }
                 }
@@ -148,9 +231,10 @@ function addObserver() {
             observer.observe(document.body, {
                 childList: true,
                 subtree: true,
-                attributes: true,
-                attributeFilter: ['class']
+                // attributes: true,
+                // attributeFilter: ['class']
             });
+
         });
 
     } catch (e) {
@@ -177,92 +261,6 @@ function reloadCsrfAndCurrency() {
     }).catch(error => {
         console.log('Error:' + error)
     })
-}
-
-function clickButtonIfAmountEnough() {
-    let amountString = $('.SummaryItem--large .SummaryItem-value').text();
-    // debugger
-    // var cleanedString = amountString.replace(/¥|,/g, ''); // 删除字符串中的"¥"符号和逗号
-    // var amount = parseFloat(cleanedString);
-
-    const match = amountString.match(/[\d.,]+/);
-    var amount = match ? parseFloat(match[0].replace(/,/g, '')) : 0
-
-    if (amount >= 16) {
-        // 1.点击checkbox
-        $('input:checkbox').trigger("click");
-
-        // 2.点击提交表单 等待加载信息 最后支付
-        // 2 点击submitButton
-        $('button:submit').trigger("click");
-
-        // 创建一个 MutationObserver 实例
-        var hasAlipay = false;
-        var hasPaymentButton = false;
-        var hasCfturnstile = false;
-
-        var observer = new MutationObserver(function (mutationsList, observer) {
-            mutationsList.forEach(function (mutation) {
-                if (mutation.type === 'childList' && mutation.addedNodes.length > 0) {
-                    mutation.addedNodes.forEach(function (node) {
-                        // 在这里检查你想要的两个元素是否被添加
-                        var alipaySpan = $(node).find('span.adyen-checkout__payment-method__name:contains("AliPay")');
-                        var paymentButton = $(node).find('span.adyen-checkout__button__text:contains("继续至 AliPay")');
-                        var cfturnstile = $(node).find('#cf-turnstile');
-
-                        if (alipaySpan.length > 0) {
-                            hasAlipay = true
-                            // 找到 alipaySpan 元素
-                            console.log('找到 alipaySpan 元素:', alipaySpan);
-                            // 可以在这里执行你的逻辑
-                            alipaySpan.trigger("click");
-                        }
-
-                        if (paymentButton.length > 0) {
-                            hasPaymentButton = true
-                            // 找到 paymentButton 元素
-                            console.log('找到 paymentButton 元素:', paymentButton);
-                        }
-
-                        if (cfturnstile.length > 0) {
-                            hasCfturnstile = true
-                            // 找到 cf-turnstile 元素
-                            console.log('找到 cfturnstile 元素:', cfturnstile);
-                        }
-
-                        if (hasAlipay && hasPaymentButton && hasCfturnstile) {
-                            // Stop observing further changes
-                            observer.disconnect();
-
-                            window.addEventListener('message', function (event) {
-                                let data;
-                                if (typeof event.data === 'string') {
-                                    data = JSON.parse(event.data); // 尝试将字符串解析为 JSON 对象
-                                } else {
-                                    data = event.data; // 如果不是字符串，直接使用 JSON 对象
-                                }
-                                console.log('Received message from iframe:' + data);
-                                // 处理接收到的消息
-                                if (data.type === "deviceFingerprint") {
-                                    paymentButton.trigger("click");
-                                }
-                            }, false);
-
-                            return;
-                        }
-                    });
-                }
-            });
-        });
-
-        // 开始观察目标节点的子节点添加和属性变化
-        observer.observe(document.body, {
-            childList: true,
-            subtree: true,
-            attributes: true,
-            attributeFilter: ['class']
-        });
-    }
 }
 
 function sendAlertEmail(authOrderId) {
@@ -320,13 +318,15 @@ $(document).ready(function () {
             getStorageData('paintWearSavedData'),   // { name1:{minPaintWear:0,maxPaintWear:0.03,price:11}, name2:... }
             getStorageData('paintIndexSavedData'),   // { name1:{paintIndexArr:[879,888],price:25} }
             getStorageData('profitRate'),
-            getStorageData('minAddCartPrice')
-        ]).then(([savedData, paintWearSavedData, paintIndexSavedData,profitRate,minAddCartPrice]) => {
+            getStorageData('minAddCartPrice'),
+            getStorageData('profit')
+        ]).then(([savedData, paintWearSavedData, paintIndexSavedData,profitRate,minAddCartPrice,profit]) => {
             buyOrder = savedData
             paintWearOrder = paintWearSavedData
             paintIndexOrder = paintIndexSavedData
             profitRateData = Number(profitRate) || 1
             minAddCartPriceData = Number(minAddCartPrice) || 0
+            profitData = Number(profit) || 0
         })
 
         reloadCsrfAndCurrency()
