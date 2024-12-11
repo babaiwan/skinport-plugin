@@ -238,6 +238,40 @@ document.addEventListener('DOMContentLoaded', () => {
         })
     });
 
+    document.getElementById("exportLogs").addEventListener("click",  ()=>{
+        // 获取存储的日志
+        chrome.storage.local.get({ logs: [] }, (data) => {
+            try {
+            let logs = data.logs
+            if (logs.length === 0) {
+                alert("没有日志可导出！");
+                return;
+            }
+
+            // 创建日志的 JSON 文件
+            const blob = new Blob([JSON.stringify(logs, null, 2)], { type: "application/json" });
+            const url = URL.createObjectURL(blob);
+
+            // 创建一个隐藏的链接用于触发下载
+            const a = document.createElement("a");
+            a.href = url;
+            a.download = `logs_${Date.now()}.json`; // 下载文件名
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+
+            // 释放 URL 对象
+            URL.revokeObjectURL(url);
+
+            alert("日志已导出！");
+            } catch (error) {
+                console.error("导出日志失败：", error);
+                alert("导出日志时发生错误，请检查控制台。");
+            }
+        });
+    });
+
+
     async function loadOrderData() {
         fetch('https://www.hangknife.com/api/base/buff/orderPrice').then(function (response) {
             return response.json();

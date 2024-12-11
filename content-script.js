@@ -110,6 +110,8 @@ chrome.runtime.onMessage.addListener(function (message, sender, sendResponse) {
 });
 
 function addItemToCart(sale) {
+    const message = `${getFormattedCurrentTime()} ${sale.marketName}, Price: ${(sale.salePrice / 100).toFixed(2)} ${sale.currency} ${sale.pattern == null ? '' : ', Pattern: ' + sale.pattern} ${sale.wear == null ? '' : ', Wear: ' + sale.wear}`;
+    Logger.log(message);
     const params = new URLSearchParams();
     params.append("sales[0][id]", sale.saleId);
     params.append("sales[0][price]", sale.salePrice);
@@ -127,6 +129,23 @@ function addItemToCart(sale) {
         method: "POST",
         body: params
     })
+}
+
+function getFormattedCurrentTime() {
+    const now = new Date();
+
+    // 获取年份、月份、日期、小时、分钟和秒
+    const year = now.getFullYear();
+    const month = String(now.getMonth() + 1).padStart(2, '0'); // 月份从 0 开始，需加 1
+    const day = String(now.getDate()).padStart(2, '0');
+    const hours = String(now.getHours()).padStart(2, '0');
+    const minutes = String(now.getMinutes()).padStart(2, '0');
+    const seconds = String(now.getSeconds()).padStart(2, '0');
+
+    // 格式化为 "YYYY-MM-DD HH:MM:SS"
+    const formattedTime = `${year}-${month}-${day} ${hours}:${minutes}:${seconds}`;
+
+    return formattedTime;
 }
 
 function addObserver() {
@@ -346,3 +365,50 @@ $(document).ready(function () {
     }
 
 });
+
+const Logger = {
+    // 异步写入日志
+    async log(message) {
+        try {
+            const logEntry = { timestamp: Date.now(), message };
+
+            // 获取现有日志
+            const existingLogs = await this.getLogs();
+
+            // 添加新日志
+            existingLogs.push(logEntry);
+
+            // 写入到 chrome.storage.local
+            await chrome.storage.local.set({ logs: existingLogs });
+
+            console.log("Log saved:", logEntry);
+        } catch (error) {
+            console.error("Error saving log:", error);
+        }
+    },
+
+    // 异步读取所有日志
+    async getLogs() {
+        return new Promise((resolve, reject) => {
+            chrome.storage.local.get({ logs: [] }, (data) => {
+                if (chrome.runtime.lastError) {
+                    return reject(chrome.runtime.lastError);
+                }
+                resolve(data.logs || []);
+            });
+        });
+    },
+
+    // 清空日志
+    async clearLogs() {
+        return new Promise((resolve, reject) => {
+            chrome.storage.local.set({ logs: [] }, () => {
+                if (chrome.runtime.lastError) {
+                    return reject(chrome.runtime.lastError);
+                }
+                console.log("Logs cleared.");
+                resolve();
+            });
+        });
+    },
+};
