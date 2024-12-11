@@ -15,6 +15,7 @@ var hasPaymentButton = false;
 var hasCfturnstile = false;
 var paymentButton;
 var cfturnstile;
+var tobeLogedData = []
 
 function getStorageData(keys) {
     return new Promise((resolve, reject) => {
@@ -34,6 +35,9 @@ chrome.runtime.onMessage.addListener(function (message, sender, sendResponse) {
     if (message.action) {
         switch (message.action) {
             case "listed":
+                if (window.location.host != "skinport.com"){
+                    return;
+                }
                 // 1. 添加到购物车
                 let cartPrice = 0;
                 let arr = []
@@ -43,7 +47,10 @@ chrome.runtime.onMessage.addListener(function (message, sender, sendResponse) {
                         let leastBuyerPrice = buyOrder[sale.marketHashName];
                         let profit = leastBuyerPrice - formattedPrice
                         if (leastBuyerPrice) {
-                            if (leastBuyerPrice != null && (formattedPrice / leastBuyerPrice) <= profitRateData && formattedPrice >= minAddCartPriceData && profit >= profitData) {
+                            if (leastBuyerPrice != null && (formattedPrice / leastBuyerPrice) <= profitRateData && formattedPrice >= minAddCartPriceData) {
+                                if (profitData>0 && profit < profitData){
+                                    continue;
+                                }
                                 cartPrice += sale.salePrice;
                                 arr.push(addItemToCart(sale))
                                 continue;
@@ -76,6 +83,7 @@ chrome.runtime.onMessage.addListener(function (message, sender, sendResponse) {
                         showAutoDisappearPopup(responseArr.length + '件成功添加至购物车!', 10 * 1000);
                         if (cartPrice >= 1600) {
                             window.location.replace('https://skinport.com/zh/cart');
+                            Logger.log()
                         }
                     })
                 } else {
@@ -111,7 +119,7 @@ chrome.runtime.onMessage.addListener(function (message, sender, sendResponse) {
 
 function addItemToCart(sale) {
     const message = `${getFormattedCurrentTime()} ${sale.marketName}, Price: ${(sale.salePrice / 100).toFixed(2)} ${sale.currency} ${sale.pattern == null ? '' : ', Pattern: ' + sale.pattern} ${sale.wear == null ? '' : ', Wear: ' + sale.wear}`;
-    Logger.log(message);
+    tobeLogedData.push(message)
     const params = new URLSearchParams();
     params.append("sales[0][id]", sale.saleId);
     params.append("sales[0][price]", sale.salePrice);
@@ -368,20 +376,20 @@ $(document).ready(function () {
 
 const Logger = {
     // 异步写入日志
-    async log(message) {
+    async log() {
         try {
-            const logEntry = { timestamp: Date.now(), message };
+            if (tobeLogedData.length != 0){
+                // 获取现有日志
+                const existingLogs = await this.getLogs();
 
-            // 获取现有日志
-            const existingLogs = await this.getLogs();
+                // 添加新日志
+                let logs = existingLogs.concat(tobeLogedData);
 
-            // 添加新日志
-            existingLogs.push(logEntry);
+                // 写入到 chrome.storage.local
+                await chrome.storage.local.set({ logs: logs });
 
-            // 写入到 chrome.storage.local
-            await chrome.storage.local.set({ logs: existingLogs });
-
-            console.log("Log saved:", logEntry);
+                console.log("Log saved:", message);
+            }
         } catch (error) {
             console.error("Error saving log:", error);
         }
