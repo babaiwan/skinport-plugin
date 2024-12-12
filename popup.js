@@ -478,13 +478,11 @@ document.addEventListener('DOMContentLoaded', () => {
 
                 const paintWearRules = paintWearData.reduce((acc, row) => {
                     const [name, minPaintWear, maxPaintWear, price] = row;
-                    if (name && minPaintWear && maxPaintWear && price) {
+                    if (name && maxPaintWear && price) {
                         acc[name] = {minPaintWear, maxPaintWear, price};
                     }
                     return acc;
                 }, {});
-                console.log('paintWearRules')
-                console.log(paintWearRules)
 
                 const paintIndexRules = paintIndexData.reduce((acc, row) => {
                     const [name, paintIndexStr, price] = row;
