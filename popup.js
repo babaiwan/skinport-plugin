@@ -326,13 +326,22 @@ document.addEventListener('DOMContentLoaded', () => {
 
             // 获取 name 对应的通用规则、磨损规则和模板规则
             const generalRule = generalData[name] || '无';
-            let paintWearRule = paintWearData[name] ? `${paintWearData[name].minPaintWear} - ${paintWearData[name].maxPaintWear} (￥${paintWearData[name].price})` : '无';
-            let paintIndexRule = '无'
-            if (paintIndexData[name]){
-                if (paintIndexData[name].paintIndexArr){
-                    paintIndexRule = `${paintIndexData[name].paintIndexArr.join(', ')} (￥${paintIndexData[name].price})`
+            // 修改磨损规则的展示方式，逐行展示
+            let paintWearRule = '无';
+            if (paintWearData[name] && paintWearData[name].length > 0) {
+                paintWearRule = paintWearData[name]
+                    .map(({ minPaintWear, maxPaintWear, price }) => `${minPaintWear} - ${maxPaintWear} (￥${price})`)
+                    .join('<br>'); // 使用换行展示多条规则
+            }
+
+            // 处理模板规则
+            let paintIndexRule = '无';
+            if (paintIndexData[name]) {
+                if (paintIndexData[name].paintIndexArr) {
+                    paintIndexRule = `${paintIndexData[name].paintIndexArr.join(', ')} (￥${paintIndexData[name].price})`;
                 }
             }
+
             // 填充行数据
             row.innerHTML = `
             <td class="name">${name}</td>
@@ -373,12 +382,9 @@ document.addEventListener('DOMContentLoaded', () => {
                 const generalData = Object.entries(generalRules).map(([name, price]) => ([name, price]));  // 生成数组而不是对象
 
                 // 处理第二个 sheet (磨损规则)
-                const paintWearData = Object.entries(paintWearRules).map(([name, {
-                    minPaintWear,
-                    maxPaintWear,
-                    price
-                }]) => {
-                    return [name, minPaintWear, maxPaintWear, price];
+                const paintWearData = Object.entries(paintWearRules).flatMap(([name, rules]) => {
+                    // 遍历规则数组，将每条规则与 name 一起导出
+                    return rules.map(({ minPaintWear, maxPaintWear, price }) => [name, minPaintWear, maxPaintWear, price]);
                 });
 
                 // 处理第三个 sheet (模板规则)，将 paintIndexArr 中的每个索引与 name 和 price 配对
@@ -479,7 +485,12 @@ document.addEventListener('DOMContentLoaded', () => {
                 const paintWearRules = paintWearData.reduce((acc, row) => {
                     const [name, minPaintWear, maxPaintWear, price] = row;
                     if (name && maxPaintWear && price) {
-                        acc[name] = {minPaintWear, maxPaintWear, price};
+                        // 如果 name 不存在，初始化为空数组
+                        if (!acc[name]) {
+                            acc[name] = [];
+                        }
+                        // 添加规则到该 name 对应的数组中
+                        acc[name].push({ minPaintWear, maxPaintWear, price });
                     }
                     return acc;
                 }, {});

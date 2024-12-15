@@ -59,11 +59,20 @@ chrome.runtime.onMessage.addListener(function (message, sender, sendResponse) {
                     }
 
                     if (paintWearOrder != null && paintWearOrder[sale.marketHashName]) {
-                        if (sale.wear > paintWearOrder[sale.marketHashName].minPaintWear && sale.wear < paintWearOrder[sale.marketHashName].maxPaintWear && formattedPrice <= paintWearOrder[sale.marketHashName].price) {
-                            cartPrice += sale.salePrice;
-                            arr.push(addItemToCart(sale))
-                            continue;
+                        const paintWearRules = paintWearOrder[sale.marketHashName] || [];
+                        let matched = false;
+
+                        // 遍历所有的 paintWear 规则
+                        for (const rule of paintWearRules) {
+                            if (sale.wear > rule.minPaintWear && sale.wear < rule.maxPaintWear && formattedPrice <= rule.price) {
+                                cartPrice += sale.salePrice;
+                                arr.push(addItemToCart(sale));
+                                matched = true;
+                                break; // 匹配到规则后退出循环
+                            }
                         }
+
+                        if (matched) continue;
                     }
 
                     if (paintIndexOrder != null && paintIndexOrder[sale.marketHashName]) {
