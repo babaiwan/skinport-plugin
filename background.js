@@ -85,8 +85,24 @@ async function connectWebSocket() {
                                         },
                                         "nsp": "/"
                                     }
+                                    let rust = {
+                                        "type": 2,
+                                        "data": [
+                                            "saleFeedJoin",
+                                            {
+                                                "appid": 252490,
+                                                "currency": currency,
+                                                "locale": "zh"
+                                            }
+                                        ],
+                                        "options": {
+                                            "compress": true
+                                        },
+                                        "nsp": "/"
+                                    }
                                     socket.send(msgpack.encode(csgo));
                                     socket.send(msgpack.encode(dota2));
+                                    socket.send(msgpack.encode(rust))
                                     break;
                                 case 'saleFeed':
                                     let dataInfo = dataArray[1]
@@ -100,7 +116,7 @@ async function connectWebSocket() {
 
                                             // 2. 拼接传过来的数据,并更新到cachedMessages
                                             sales.forEach(sale => {
-                                                const message = `${getFormattedCurrentTime()} ${sale.marketName}, Price: ${(sale.salePrice / 100).toFixed(2)} ${sale.currency} ${sale.pattern == null ? '' : ', Pattern: ' + sale.pattern} ${sale.wear == null ? '' : ', Wear: ' + sale.wear}`;
+                                                const message = `${formatterGameId(sale.appid)} ${getFormattedCurrentTime()} ${sale.marketName}, Price: ${(sale.salePrice / 100).toFixed(2)} ${sale.currency} ${sale.pattern == null ? '' : ', Pattern: ' + sale.pattern} ${sale.wear == null ? '' : ', Wear: ' + sale.wear}`;
                                                 cachedMessages.push(message);
                                                 if (cachedMessages.length >= 10) {
                                                     cachedMessages.shift()
@@ -152,6 +168,19 @@ function sendMessageToContentScript(message) {
             chrome.tabs.sendMessage(tab.id, message);
         });
     });
+}
+
+function formatterGameId(gameId){
+    switch (gameId){
+        case 252490:
+            return '[Rust] '
+        case 570:
+            return '[Dota2] '
+        case 730:
+            return '[Csgo2] '
+        default:
+            return '[未知] '
+    }
 }
 
 function getFormattedCurrentTime() {

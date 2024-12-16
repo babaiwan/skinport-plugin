@@ -127,7 +127,7 @@ chrome.runtime.onMessage.addListener(function (message, sender, sendResponse) {
 });
 
 function addItemToCart(sale) {
-    const message = `${getFormattedCurrentTime()} ${sale.marketName}, Price: ${(sale.salePrice / 100).toFixed(2)} ${sale.currency} ${sale.pattern == null ? '' : ', Pattern: ' + sale.pattern} ${sale.wear == null ? '' : ', Wear: ' + sale.wear}`;
+    const message = `${formatterGameId(sale.appid)} ${getFormattedCurrentTime()} ${sale.marketName}, Price: ${(sale.salePrice / 100).toFixed(2)} ${sale.currency} ${sale.pattern == null ? '' : ', Pattern: ' + sale.pattern} ${sale.wear == null ? '' : ', Wear: ' + sale.wear}`;
     tobeLogedData.push(message)
     const params = new URLSearchParams();
     params.append("sales[0][id]", sale.saleId);
@@ -163,6 +163,19 @@ function getFormattedCurrentTime() {
     const formattedTime = `${year}-${month}-${day} ${hours}:${minutes}:${seconds}`;
 
     return formattedTime;
+}
+
+function formatterGameId(gameId){
+    switch (gameId){
+        case 252490:
+            return '[Rust] '
+        case 570:
+            return '[Dota2] '
+        case 730:
+            return '[Csgo2] '
+        default:
+            return '[未知] '
+    }
 }
 
 function addObserver() {
