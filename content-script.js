@@ -10,9 +10,8 @@ let profitRateData = 1
 let profitData = 0;
 let minAddCartPriceData = 0
 const cartApi = 'https://skinport.com/api/cart'
-var hasAlipay = false;
-var hasPaymentButton = false;
-var hasCfturnstile = false;
+var passedCloudflare = false;
+var alipaySpan = null;
 var paymentButton;
 var cfturnstile;
 var tobeLogedData = []
@@ -188,16 +187,26 @@ function addObserver() {
         } else {
             data = event.data; // 如果不是字符串，直接使用 JSON 对象
         }
-        console.log('Received message from iframe:' + data);
+
         // 处理接收到的消息
-        if (data.type === "deviceFingerprint" && hasAlipay && hasCfturnstile ) {
-            if (hasPaymentButton){
+        if (data.type === "deviceFingerprint" ) {
+            console.log('passedCloudflare')
+            passedCloudflare = true
+        }
+
+        let clickAlipay = false
+        if (alipaySpan && cfturnstile){
+            alipaySpan.trigger("click")
+            clickAlipay = true
+
+            if (clickAlipay && paymentButton && passedCloudflare){
                 paymentButton.trigger("click");
                 console.log(paymentButton)
                 console.log('点击Button提交')
+                paymentButton = null
             }
-
         }
+
     }, false);
 
     try {
@@ -237,17 +246,14 @@ function addObserver() {
                                 let node_cfturnstile = $(node).find('#cf-turnstile');
 
                                 if (node_alipaySpan.length > 0) {
-                                    hasAlipay = true
-                                    node_alipaySpan.trigger("click");
+                                    alipaySpan = node_alipaySpan
                                     console.log('找到 alipaySpan 元素:', node_alipaySpan);
                                 }
                                 if (node_paymentButton.length > 0) {
-                                    hasPaymentButton = true
                                     paymentButton = node_paymentButton
                                     console.log('找到 paymentButton 元素:', node_paymentButton);
                                 }
                                 if (node_cfturnstile.length > 0) {
-                                    hasCfturnstile = true
                                     cfturnstile = node_cfturnstile
                                     console.log('找到 cfturnstile 元素:', node_cfturnstile);
                                 }
@@ -262,9 +268,9 @@ function addObserver() {
                                 ) {
                                     console.log('移除Check Out,进行重置');
                                     // 在这里触发你需要的事件
-                                    hasAlipay = false
-                                    hasPaymentButton = false
-                                    hasCfturnstile = false
+                                    alipaySpan = null
+                                    paymentButton = null
+                                    cfturnstile = null
                                 }
                             });
                         }
