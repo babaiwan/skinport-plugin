@@ -193,6 +193,7 @@ function addObserver() {
             console.log('passedCloudflare')
             passedCloudflare = true
         }
+        console.log(data)
 
         let clickAlipay = false
         if (alipaySpan && cfturnstile){
@@ -281,9 +282,7 @@ function addObserver() {
             // 以上述配置开始观察目标节点
             observer.observe(document.body, {
                 childList: true,
-                subtree: true,
-                // attributes: true,
-                // attributeFilter: ['class']
+                subtree: true
             });
 
         });
