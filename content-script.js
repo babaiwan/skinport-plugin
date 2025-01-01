@@ -1,6 +1,7 @@
 // content-script.js
 console.log('content-script js loaded')
 
+let observer;
 let _csrf = null;
 let buyOrder = null;
 let paintWearOrder = null;
@@ -13,6 +14,7 @@ const cartApi = 'https://skinport.com/api/cart'
 var passedCloudflare = false;
 var ignoreChallenge = false;
 var repeatCheck = false;
+var hasSubmit = false;
 var alipaySpan = null;
 var paymentButton;
 var cfturnstile;
@@ -36,20 +38,20 @@ chrome.runtime.onMessage.addListener(function (message, sender, sendResponse) {
     if (message.action) {
         switch (message.action) {
             case "listed":
-                if (window.location.host != "skinport.com"){
+                if (window.location.host != "skinport.com") {
                     return;
                 }
                 // 1. 添加到购物车
                 let cartPrice = 0;
                 let arr = []
-                for (let sale of message.arr){
+                for (let sale of message.arr) {
                     let formattedPrice = sale.salePrice / 100
                     if (buyOrder != null && buyOrder[sale.marketHashName]) {
                         let leastBuyerPrice = buyOrder[sale.marketHashName];
                         let profit = leastBuyerPrice - formattedPrice
                         if (leastBuyerPrice) {
                             if (leastBuyerPrice != null && (formattedPrice / leastBuyerPrice) <= profitRateData && formattedPrice >= minAddCartPriceData) {
-                                if (profitData>0 && profit < profitData){
+                                if (profitData > 0 && profit < profitData) {
                                     continue;
                                 }
                                 cartPrice += sale.salePrice;
@@ -120,6 +122,12 @@ chrome.runtime.onMessage.addListener(function (message, sender, sendResponse) {
             case "sendAlertEmail":
                 sendAlertEmail(message.data)
                 break;
+            case "updateRepeatCheck":
+                repeatCheck = message.value
+                break;
+            case "updateEnableFeature":
+                autoBuy = message.value
+                break;
             default:
                 break;
         }
@@ -166,8 +174,8 @@ function getFormattedCurrentTime() {
     return formattedTime;
 }
 
-function formatterGameId(gameId){
-    switch (gameId){
+function formatterGameId(gameId) {
+    switch (gameId) {
         case 252490:
             return '[Rust] '
         case 570:
@@ -191,21 +199,22 @@ function addObserver() {
         }
 
         // 处理接收到的消息
-        if (data.type === "deviceFingerprint" ) {
+        if (data.type === "deviceFingerprint") {
             console.log('passedCloudflare')
             passedCloudflare = true
         }
         console.log(data)
 
         let clickAlipay = false
-        if (alipaySpan && cfturnstile){
+        if (alipaySpan && cfturnstile) {
             alipaySpan.trigger("click")
             clickAlipay = true
-            if (clickAlipay && paymentButton && (ignoreChallenge || passedCloudflare)){
-                paymentButton.trigger("click");
+            if (clickAlipay && paymentButton && (ignoreChallenge || passedCloudflare)) {
                 console.log(paymentButton)
                 console.log('点击Button提交')
+                paymentButton.trigger("click");
                 paymentButton = null
+                hasSubmit = true
             }
         }
 
@@ -219,7 +228,7 @@ function addObserver() {
             }
 
             // 创建一个观察器实例并传入回调函数
-            const observer = new MutationObserver(function (mutationsList, observer) {
+            observer = new MutationObserver(function (mutationsList, observer) {
                 for (var mutation of mutationsList) {
                     if (mutation.type === 'childList') {
                         // 检查是否添加了 checkbox 元素
@@ -229,7 +238,7 @@ function addObserver() {
                             let amountString = $('.SummaryItem--large .SummaryItem-value').text();
                             const match = amountString.match(/[\d.,]+/);
                             var amount = match ? parseFloat(match[0].replace(/,/g, '')) : 0
-                            if (amount >= 16) {
+                            if (amount >= 16 && (!hasSubmit || repeatCheck)) {
                                 // 1.点击checkbox
                                 $('input:checkbox').trigger("click");
 
@@ -239,7 +248,7 @@ function addObserver() {
                         }
 
                         // 出现CheckOut
-                        if (mutation.addedNodes.length > 0){
+                        if (mutation.addedNodes.length > 0) {
                             mutation.addedNodes.forEach(function (node) {
                                 // 在这里检查你想要的两个元素是否被添加
                                 let node_alipaySpan = $(node).find('span.adyen-checkout__payment-method__name:contains("AliPay")');
@@ -261,22 +270,20 @@ function addObserver() {
                             })
                         }
 
-                        if (mutation.removedNodes.length > 0){
-                            mutation.removedNodes.forEach((removedNode) => {
-                                if (
-                                    removedNode.nodeType === Node.ELEMENT_NODE &&
-                                    removedNode.classList.contains('CommonLayout-checkout')
-                                ) {
-                                    console.log('移除Check Out,进行重置');
-                                    // 在这里触发你需要的事件
-                                    if (repeatCheck){
-                                        alipaySpan = null
-                                        paymentButton = null
-                                        cfturnstile = null
-                                    }
-                                }
-                            });
-                        }
+                        // if (mutation.removedNodes.length > 0) {
+                        //     mutation.removedNodes.forEach((removedNode) => {
+                        //         if (
+                        //             removedNode.nodeType === Node.ELEMENT_NODE &&
+                        //             removedNode.classList.contains('CommonLayout-checkout')
+                        //         ) {
+                        //             console.log('移除Check Out,进行重置');
+                        //             // 在这里触发你需要的事件
+                        //             alipaySpan = null
+                        //             paymentButton = null
+                        //             cfturnstile = null
+                        //         }
+                        //     });
+                        // }
                     }
                 }
             });
@@ -288,10 +295,10 @@ function addObserver() {
             });
 
         });
-        chrome.storage.local.get('ignoreChallenge',(data)=>{
+        chrome.storage.local.get('ignoreChallenge', (data) => {
             ignoreChallenge = data.ignoreChallenge
         })
-        chrome.storage.local.get('repeatCheck',(data)=>{
+        chrome.storage.local.get('repeatCheck', (data) => {
             repeatCheck = data.repeatCheck
         })
     } catch (e) {
@@ -377,7 +384,7 @@ $(document).ready(function () {
             getStorageData('profitRate'),
             getStorageData('minAddCartPrice'),
             getStorageData('profit')
-        ]).then(([savedData, paintWearSavedData, paintIndexSavedData,profitRate,minAddCartPrice,profit]) => {
+        ]).then(([savedData, paintWearSavedData, paintIndexSavedData, profitRate, minAddCartPrice, profit]) => {
             buyOrder = savedData
             paintWearOrder = paintWearSavedData
             paintIndexOrder = paintIndexSavedData
@@ -412,7 +419,7 @@ const Logger = {
     // 异步写入日志
     async log() {
         try {
-            if (tobeLogedData.length != 0){
+            if (tobeLogedData.length != 0) {
                 // 获取现有日志
                 const existingLogs = await this.getLogs();
 
@@ -420,7 +427,7 @@ const Logger = {
                 let logs = existingLogs.concat(tobeLogedData);
 
                 // 写入到 chrome.storage.local
-                await chrome.storage.local.set({ logs: logs });
+                await chrome.storage.local.set({logs: logs});
 
                 console.log("Log saved:", message);
             }
@@ -432,7 +439,7 @@ const Logger = {
     // 异步读取所有日志
     async getLogs() {
         return new Promise((resolve, reject) => {
-            chrome.storage.local.get({ logs: [] }, (data) => {
+            chrome.storage.local.get({logs: []}, (data) => {
                 if (chrome.runtime.lastError) {
                     return reject(chrome.runtime.lastError);
                 }
@@ -444,7 +451,7 @@ const Logger = {
     // 清空日志
     async clearLogs() {
         return new Promise((resolve, reject) => {
-            chrome.storage.local.set({ logs: [] }, () => {
+            chrome.storage.local.set({logs: []}, () => {
                 if (chrome.runtime.lastError) {
                     return reject(chrome.runtime.lastError);
                 }

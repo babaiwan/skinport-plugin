@@ -142,11 +142,31 @@ document.addEventListener('DOMContentLoaded', () => {
     document.getElementById('enableFeature').addEventListener('change', (event) => {
         const enableFeature = event.target.checked;
         chrome.storage.local.set({enableFeature: enableFeature});
+        chrome.tabs.query({}, function (tabs) {
+            if (tabs.length === 0) {
+                console.log("No tabs found.");
+                return;
+            }
+
+            tabs.forEach((tab) => {
+                chrome.tabs.sendMessage(tab.id, {'action': 'updateEnableFeature', value: enableFeature});
+            });
+        });
     });
 
     document.getElementById('repeatCheck').addEventListener('change', (event) => {
         const repeatCheck = event.target.checked;
         chrome.storage.local.set({repeatCheck: repeatCheck});
+        chrome.tabs.query({}, function (tabs) {
+            if (tabs.length === 0) {
+                console.log("No tabs found.");
+                return;
+            }
+
+            tabs.forEach((tab) => {
+                chrome.tabs.sendMessage(tab.id, {'action': 'updateRepeatCheck', value: repeatCheck});
+            });
+        });
     });
 
     document.getElementById('ignoreChallenge').addEventListener('change', (event) => {
