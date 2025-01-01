@@ -91,9 +91,9 @@ document.addEventListener('DOMContentLoaded', () => {
         getStorageData('paintWearSavedData'),   // { name1:{minPaintWear:0,maxPaintWear:0.03,price:11}, name2:... }
         getStorageData('paintIndexSavedData')   // { name1:{paintIndexArr:[879,888],price:25} }
     ]).then(([savedData, paintWearSavedData, paintIndexSavedData]) => {
-        if (savedData && paintWearSavedData && paintIndexSavedData){
-            displayPage(savedData  || {},paintWearSavedData || {},paintIndexSavedData  || {}, currentPage);
-            addPaginationControls(savedData || {}, paintWearSavedData|| {},paintIndexSavedData || {});
+        if (savedData && paintWearSavedData && paintIndexSavedData) {
+            displayPage(savedData || {}, paintWearSavedData || {}, paintIndexSavedData || {}, currentPage);
+            addPaginationControls(savedData || {}, paintWearSavedData || {}, paintIndexSavedData || {});
         }
     })
 
@@ -212,7 +212,7 @@ document.addEventListener('DOMContentLoaded', () => {
             getStorageData('paintIndexSavedData')   // { name1:{paintIndexArr:[879,888],price:25} }
         ]).then(([savedData, paintWearSavedData, paintIndexSavedData]) => {
             // 确保我们获取到了两个数据
-            if (searchTerm){
+            if (searchTerm) {
                 const filteredData = Object.entries(savedData).filter(([key, value]) => {
                     return key.toLowerCase().includes(searchTerm); // 根据键进行搜索（忽略大小写）
                 });
@@ -229,18 +229,18 @@ document.addEventListener('DOMContentLoaded', () => {
                     return key.toLowerCase().includes(searchTerm); // 根据键进行搜索（忽略大小写）
                 });
                 const filteredDataMap2 = Object.fromEntries(filteredData2); // 转回对象格式
-                displayPage(filteredDataMap,filteredDataMap1,filteredDataMap2, 1); // 显示第一页的结果
-                addPaginationControls(filteredDataMap,filteredDataMap1,filteredDataMap2); // 更新分页
-            } else{
-                displayPage(savedData,paintWearSavedData || {},paintIndexSavedData || {}, 1); // 如果搜索框为空，则显示所有数据
-                addPaginationControls(savedData,paintWearSavedData || {},paintIndexSavedData || {});
+                displayPage(filteredDataMap, filteredDataMap1, filteredDataMap2, 1); // 显示第一页的结果
+                addPaginationControls(filteredDataMap, filteredDataMap1, filteredDataMap2); // 更新分页
+            } else {
+                displayPage(savedData, paintWearSavedData || {}, paintIndexSavedData || {}, 1); // 如果搜索框为空，则显示所有数据
+                addPaginationControls(savedData, paintWearSavedData || {}, paintIndexSavedData || {});
             }
         })
     });
 
     document.getElementById("exportLogs").addEventListener("click", () => {
         // 获取存储的日志
-        chrome.storage.local.get({ logs: [] }, (data) => {
+        chrome.storage.local.get({logs: []}, (data) => {
             try {
                 let logs = data.logs;
                 if (logs.length === 0) {
@@ -252,7 +252,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 const logText = logs.join("\n");
 
                 // 创建日志的 TXT 文件
-                const blob = new Blob([logText], { type: "text/plain" });
+                const blob = new Blob([logText], {type: "text/plain"});
                 const url = URL.createObjectURL(blob);
 
                 // 创建一个隐藏的链接用于触发下载
@@ -276,18 +276,30 @@ document.addEventListener('DOMContentLoaded', () => {
 
 
     async function loadOrderData() {
-        fetch('https://www.hangknife.com/api/base/buff/orderPrice').then(function (response) {
+        fetch('https://www.hangknife.com/api/base/orderPrice').then(function (response) {
             return response.json();
         }).then(function (res) {
             if (res.flag == 'T') {
+                let arr = res.data
+                let buyerPriceDic = {}
+                let cnNameDic = {}
+                for (let item of arr) {
+                    let engName = item.engName
+                    let cnName = item.cnName
+                    let buyerPrice = item.buyerPrice
+                    buyerPriceDic[engName] = buyerPrice
+                    cnNameDic[engName] = cnName
+                }
+
                 chrome.storage.local.set({
-                    savedData: res.data,
+                    savedData: buyerPriceDic,
+                    cnNameDic: cnNameDic,
                     paintWearSavedData: {},
                     paintIndexSavedData: {},
                 });
 
-                displayPage(res.data,{},{}, currentPage);
-                addPaginationControls(res.data,{},{});
+                displayPage(buyerPriceDic, {}, {}, currentPage);
+                addPaginationControls(buyerPriceDic, {}, {});
 
                 chrome.tabs.query({}, (tabs) => {
                     const targetUrl = 'https://skinport.com/zh/cart';  // 设置重定向的目标 URL
@@ -330,7 +342,7 @@ document.addEventListener('DOMContentLoaded', () => {
             let paintWearRule = '无';
             if (paintWearData[name] && paintWearData[name].length > 0) {
                 paintWearRule = paintWearData[name]
-                    .map(({ minPaintWear, maxPaintWear, price }) => `${minPaintWear} - ${maxPaintWear} (￥${price})`)
+                    .map(({minPaintWear, maxPaintWear, price}) => `${minPaintWear} - ${maxPaintWear} (￥${price})`)
                     .join('<br>'); // 使用换行展示多条规则
             }
 
@@ -369,26 +381,32 @@ document.addEventListener('DOMContentLoaded', () => {
     function exportAlertData() {
         Promise.all([
             getStorageData('savedData'),            // { name1: price1 , name2:...}
+            getStorageData('cnNameDic'),
             getStorageData('paintWearSavedData'),   // { name1:{minPaintWear:0,maxPaintWear:0.03,price:11}, name2:... }
             getStorageData('paintIndexSavedData')   // { name1:{paintIndexArr:[879,888],price:25} }
-        ]).then(([savedData, paintWearSavedData, paintIndexSavedData]) => {
+        ]).then(([savedData, cnNameDic, paintWearSavedData, paintIndexSavedData]) => {
             // 确保我们获取到了两个数据
-            if (savedData && paintWearSavedData && paintIndexSavedData) {
+            if (savedData && cnNameDic && paintWearSavedData && paintIndexSavedData) {
                 const generalRules = savedData || {};  // 默认空对象以防数据为空
+                const engMappingRules = cnNameDic || {}
                 const paintWearRules = paintWearSavedData || {};  // 默认空对象
                 const paintIndexRules = paintIndexSavedData || {};  // 默认空对象
 
                 // 转换为适合 Excel 的格式
-                const generalData = Object.entries(generalRules).map(([name, price]) => ([name, price]));  // 生成数组而不是对象
+                const generalData = Object.entries(generalRules).map(([name, price]) => ([name, price, engMappingRules[name]]));  // 生成数组而不是对象
 
                 // 处理第二个 sheet (磨损规则)
                 const paintWearData = Object.entries(paintWearRules).flatMap(([name, rules]) => {
                     // 遍历规则数组，将每条规则与 name 一起导出
-                    return rules.map(({ minPaintWear, maxPaintWear, price }) => [name, minPaintWear, maxPaintWear, price]);
+                    return rules.map(({
+                                          minPaintWear,
+                                          maxPaintWear,
+                                          price
+                                      }) => [name, minPaintWear, maxPaintWear, price]);
                 });
 
                 // 处理第三个 sheet (模板规则)，将 paintIndexArr 中的每个索引与 name 和 price 配对
-                const paintIndexData = Object.entries(paintIndexRules).map(([name, { paintIndexArr, price }]) => {
+                const paintIndexData = Object.entries(paintIndexRules).map(([name, {paintIndexArr, price}]) => {
                     // 将 paintIndexArr 转换为逗号分隔的字符串
                     const paintIndexStr = paintIndexArr.join(',');
                     return [name, paintIndexStr, price];
@@ -402,15 +420,16 @@ document.addEventListener('DOMContentLoaded', () => {
 
                 // 设置列宽 (第一列宽度为 20，第二列宽度为 10)
                 wsGeneral['!cols'] = [
-                    {wch: 50},  // 第一列宽度设置为 20
-                    {wch: 10}   // 第二列宽度设置为 10
+                    {wch: 50},  // 第一列宽度设置为 50
+                    {wch: 10},  // 第二列宽度设置为 10
+                    {wch: 50},  // 第三列宽度设置为 50
                 ];
                 wsPtWear['!cols'] = [
-                    {wch: 50},  // 第一列宽度设置为 20
+                    {wch: 50},  // 第一列宽度设置为 50
                     {wch: 10}   // 第二列宽度设置为 10
                 ];
                 wsPtIndex['!cols'] = [
-                    {wch: 50},  // 第一列宽度设置为 20
+                    {wch: 50},  // 第一列宽度设置为 50
                     {wch: 10}   // 第二列宽度设置为 10
                 ];
 
@@ -490,7 +509,7 @@ document.addEventListener('DOMContentLoaded', () => {
                             acc[name] = [];
                         }
                         // 添加规则到该 name 对应的数组中
-                        acc[name].push({ minPaintWear, maxPaintWear, price });
+                        acc[name].push({minPaintWear, maxPaintWear, price});
                     }
                     return acc;
                 }, {});
@@ -507,16 +526,16 @@ document.addEventListener('DOMContentLoaded', () => {
                             .split(',')                         // 按逗号拆分
                             .map(index => parseInt(index.trim(), 10));  // 转换为数字
 
-                        acc[name] = { paintIndexArr, price };
+                        acc[name] = {paintIndexArr, price};
                     }
                     return acc;
                 }, {});
 
                 chrome.storage.local.set({
-                    'savedData': generalRules ,
-                    'paintWearSavedData': paintWearRules ,
+                    'savedData': generalRules,
+                    'paintWearSavedData': paintWearRules,
                     'paintIndexSavedData': paintIndexRules
-                }, function() {
+                }, function () {
                     displayPage(generalRules, paintWearRules, paintIndexRules, currentPage);
                     alert('数据已成功导入!');
                     // 重新加载页面
@@ -543,7 +562,7 @@ document.addEventListener('DOMContentLoaded', () => {
             ...Object.keys(paintWearData),
             ...Object.keys(paintIndexData)
         ]);
-        const totalPages = Math.ceil( [...entries].length / pageSize); // 基于通用规则的数量
+        const totalPages = Math.ceil([...entries].length / pageSize); // 基于通用规则的数量
 
         const paginationContainer = document.createElement('div');
         paginationContainer.className = 'pagination';
