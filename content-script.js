@@ -171,7 +171,7 @@ function formatterGameId(gameId){
         case 570:
             return '[Dota2] '
         case 730:
-            return '[Csgo2] '
+            return '[CSGO2] '
         default:
             return '[未知] '
     }
