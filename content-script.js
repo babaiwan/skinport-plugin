@@ -11,6 +11,8 @@ let profitData = 0;
 let minAddCartPriceData = 0
 const cartApi = 'https://skinport.com/api/cart'
 var passedCloudflare = false;
+var ignoreChallenge = false;
+var repeatCheck = false;
 var alipaySpan = null;
 var paymentButton;
 var cfturnstile;
@@ -199,8 +201,7 @@ function addObserver() {
         if (alipaySpan && cfturnstile){
             alipaySpan.trigger("click")
             clickAlipay = true
-
-            if (clickAlipay && paymentButton && passedCloudflare){
+            if (clickAlipay && paymentButton && (ignoreChallenge || passedCloudflare)){
                 paymentButton.trigger("click");
                 console.log(paymentButton)
                 console.log('点击Button提交')
@@ -211,7 +212,6 @@ function addObserver() {
     }, false);
 
     try {
-
         chrome.storage.local.get('enableFeature', (data) => {
             autoBuy = data.enableFeature
             if (autoBuy == undefined || autoBuy == false) {
@@ -269,9 +269,11 @@ function addObserver() {
                                 ) {
                                     console.log('移除Check Out,进行重置');
                                     // 在这里触发你需要的事件
-                                    alipaySpan = null
-                                    paymentButton = null
-                                    cfturnstile = null
+                                    if (repeatCheck){
+                                        alipaySpan = null
+                                        paymentButton = null
+                                        cfturnstile = null
+                                    }
                                 }
                             });
                         }
@@ -286,7 +288,12 @@ function addObserver() {
             });
 
         });
-
+        chrome.storage.local.get('ignoreChallenge',(data)=>{
+            ignoreChallenge = data.ignoreChallenge
+        })
+        chrome.storage.local.get('repeatCheck',(data)=>{
+            repeatCheck = data.repeatCheck
+        })
     } catch (e) {
         console.log(e.message)
     }

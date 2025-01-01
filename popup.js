@@ -129,9 +129,29 @@ document.addEventListener('DOMContentLoaded', () => {
         minAddCartPrice.value = result.minAddCartPrice || 0;
     });
 
+    chrome.storage.local.get('ignoreChallenge', (data) => {
+        const ignoreChallenge = document.getElementById('ignoreChallenge');
+        ignoreChallenge.checked = data.ignoreChallenge;
+    });
+
+    chrome.storage.local.get('repeatCheck', (data) => {
+        const repeatCheck = document.getElementById('repeatCheck');
+        repeatCheck.checked = data.repeatCheck;
+    });
+
     document.getElementById('enableFeature').addEventListener('change', (event) => {
         const enableFeature = event.target.checked;
         chrome.storage.local.set({enableFeature: enableFeature});
+    });
+
+    document.getElementById('repeatCheck').addEventListener('change', (event) => {
+        const repeatCheck = event.target.checked;
+        chrome.storage.local.set({repeatCheck: repeatCheck});
+    });
+
+    document.getElementById('ignoreChallenge').addEventListener('change', (event) => {
+        const ignoreChallenge = event.target.checked;
+        chrome.storage.local.set({ignoreChallenge: ignoreChallenge});
     });
 
     document.getElementById('emailInput').addEventListener('input', (event) => {

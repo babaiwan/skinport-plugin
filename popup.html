@@ -159,15 +159,19 @@
         <div style="display: flex; align-items: center; flex: 1;">
             <!-- 输入邮箱地址 -->
             <div style="display: flex">
-                <input type="text" id="emailInput" placeholder="邮箱地址">
-                <input style="width: 85px" type="text" id="profitRate" placeholder="低于求购倍数">
-                <input style="width: 85px" type="text" id="minAddCartPrice" placeholder="最低价格">
-                <input style="width: 85px" type="text" id="profit" placeholder="净利润">
+                <input style="width: 120px" type="text" id="emailInput" placeholder="邮箱地址">
+                <input style="width: 65px" type="text" id="profitRate" placeholder="低于求购倍数">
+                <input style="width: 65px" type="text" id="minAddCartPrice" placeholder="最低价格">
+                <input style="width: 65px" type="text" id="profit" placeholder="净利润">
             </div>
             <div style="display: flex; align-items: center; margin-left: 12px">
                 <label for="enableFeature">自动下单:</label>
                 <input type="checkbox" id="enableFeature" checked>
-                <button id="reloadOrder">重新加载求购数据</button>
+                <label for="repeatCheck">重复下单:</label>
+                <input type="checkbox" id="repeatCheck" checked>
+                <label for="ignoreChallenge">忽略挑战:</label>
+                <input type="checkbox" id="ignoreChallenge" checked>
+                <button id="reloadOrder">重新加载</button>
             </div>
         </div>
     </div>
