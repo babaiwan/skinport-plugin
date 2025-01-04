@@ -7,6 +7,10 @@ document.addEventListener('DOMContentLoaded', () => {
     const activateBtn = document.getElementById('activateBtn');
     const activationCodeInput = document.getElementById('activationCode');
 
+    const enableFeatureCheckbox = document.getElementById('enableFeature');
+    const ignoreChallengeCheckbox = document.getElementById('ignoreChallenge');
+    const delayTimeInput = document.getElementById('delayTime');
+
     let currentPage = 1;
     const pageSize = 4;
     const maxPageButtons = 5;
@@ -104,11 +108,6 @@ document.addEventListener('DOMContentLoaded', () => {
         webSocketStatusElement.textContent = `WebSocket 状态: ${websocketText}`;
     });
 
-    chrome.storage.local.get('enableFeature', (data) => {
-        const enableFeatureSwitch = document.getElementById('enableFeature');
-        enableFeatureSwitch.checked = data.enableFeature;
-    });
-
     chrome.storage.local.get('email', (data) => {
         const emailInput = document.getElementById('emailInput');
         emailInput.value = data.email || '';
@@ -129,18 +128,34 @@ document.addEventListener('DOMContentLoaded', () => {
         minAddCartPrice.value = result.minAddCartPrice || 0;
     });
 
-    chrome.storage.local.get('ignoreChallenge', (data) => {
-        const ignoreChallenge = document.getElementById('ignoreChallenge');
-        ignoreChallenge.checked = data.ignoreChallenge;
-    });
-
     chrome.storage.local.get('repeatCheck', (data) => {
         const repeatCheck = document.getElementById('repeatCheck');
         repeatCheck.checked = data.repeatCheck;
     });
 
-    document.getElementById('enableFeature').addEventListener('change', (event) => {
+    chrome.storage.local.get('enableFeature', (data) => {
+        const enableFeatureSwitch = document.getElementById('enableFeature');
+        enableFeatureSwitch.checked = data.enableFeature;
+    });
+
+    chrome.storage.local.get('ignoreChallenge', (data) => {
+        const ignoreChallenge = document.getElementById('ignoreChallenge');
+        ignoreChallenge.checked = data.ignoreChallenge;
+    });
+
+    chrome.storage.local.get('delayTime', (data) => {
+        delayTimeInput.value = data.delayTime;
+    });
+
+    enableFeatureCheckbox.addEventListener('change', (event) => {
         const enableFeature = event.target.checked;
+
+        // 如果勾选了自动下单，取消延时下单
+        if (enableFeature) {
+            ignoreChallengeCheckbox.checked = false;
+            chrome.storage.local.set({ignoreChallenge: false});
+        }
+
         chrome.storage.local.set({enableFeature: enableFeature});
         chrome.tabs.query({}, function (tabs) {
             if (tabs.length === 0) {
@@ -149,10 +164,48 @@ document.addEventListener('DOMContentLoaded', () => {
             }
 
             tabs.forEach((tab) => {
-                chrome.tabs.sendMessage(tab.id, {'action': 'updateEnableFeature', value: enableFeature});
+                chrome.tabs.sendMessage(tab.id, {'action': 'updateAutoBuy'});
             });
         });
     });
+
+    ignoreChallengeCheckbox.addEventListener('change', (event) => {
+        const ignoreChallenge = event.target.checked;
+
+        // 如果勾选了延时下单，取消自动下单
+        if (ignoreChallenge){
+            enableFeatureCheckbox.checked = false;
+            chrome.storage.local.set({enableFeature: false});
+        }
+
+        chrome.storage.local.set({ignoreChallenge: ignoreChallenge});
+        chrome.tabs.query({}, function (tabs) {
+            if (tabs.length === 0) {
+                console.log("No tabs found.");
+                return;
+            }
+
+            tabs.forEach((tab) => {
+                chrome.tabs.sendMessage(tab.id, {'action': 'updateAutoBuy'});
+            });
+        });
+    });
+
+    delayTimeInput.addEventListener('input',(event) =>{
+        const delayTime = event.target.value;
+        chrome.storage.local.set({delayTime: delayTime});
+
+        chrome.tabs.query({}, function (tabs) {
+            if (tabs.length === 0) {
+                console.log("No tabs found.");
+                return;
+            }
+
+            tabs.forEach((tab) => {
+                chrome.tabs.sendMessage(tab.id, {'action': 'updateAutoBuy'});
+            });
+        });
+    })
 
     document.getElementById('repeatCheck').addEventListener('change', (event) => {
         const repeatCheck = event.target.checked;
@@ -167,11 +220,6 @@ document.addEventListener('DOMContentLoaded', () => {
                 chrome.tabs.sendMessage(tab.id, {'action': 'updateRepeatCheck', value: repeatCheck});
             });
         });
-    });
-
-    document.getElementById('ignoreChallenge').addEventListener('change', (event) => {
-        const ignoreChallenge = event.target.checked;
-        chrome.storage.local.set({ignoreChallenge: ignoreChallenge});
     });
 
     document.getElementById('emailInput').addEventListener('input', (event) => {
@@ -195,7 +243,6 @@ document.addEventListener('DOMContentLoaded', () => {
         });
 
     });
-
 
     document.getElementById('profit').addEventListener('input', (event) => {
         const profit = event.target.value;

@@ -7,6 +7,8 @@ let buyOrder = null;
 let paintWearOrder = null;
 let paintIndexOrder = null;
 let autoBuy = false;
+let buydelayTime = 0;
+let timeoutTriggered = false; // 添加标志变量
 let profitRateData = 1
 let profitData = 0;
 let minAddCartPriceData = 0
@@ -125,8 +127,8 @@ chrome.runtime.onMessage.addListener(function (message, sender, sendResponse) {
             case "updateRepeatCheck":
                 repeatCheck = message.value
                 break;
-            case "updateEnableFeature":
-                autoBuy = message.value
+            case "updateAutoBuy":
+                updateAutoBuy()
                 break;
             default:
                 break;
@@ -189,7 +191,6 @@ function formatterGameId(gameId) {
 
 function addObserver() {
     console.log('添加监听函数')
-
     window.addEventListener('message', function (event) {
         let data;
         if (typeof event.data === 'string') {
@@ -201,28 +202,54 @@ function addObserver() {
         // 处理接收到的消息
         if (data.type === "deviceFingerprint") {
             console.log('passedCloudflare')
+            console.log(data)
             passedCloudflare = true
         }
-        console.log(data)
+        // console.log(data)
 
         let clickAlipay = false
-        if (alipaySpan && cfturnstile) {
+        if (alipaySpan && cfturnstile && (repeatCheck || !hasSubmit)) {
             alipaySpan.trigger("click")
             clickAlipay = true
             if (clickAlipay && paymentButton && (ignoreChallenge || passedCloudflare)) {
-                console.log(paymentButton)
-                console.log('点击Button提交')
-                paymentButton.trigger("click");
-                paymentButton = null
-                hasSubmit = true
+                if (ignoreChallenge) {
+                    if (!timeoutTriggered){
+                        timeoutTriggered = true; // 标记为已触发
+                        setTimeout(() => {
+                            console.log(paymentButton)
+                            console.log('点击Button提交')
+                            // paymentButton.trigger("click");
+                            paymentButton = null
+                            hasSubmit = true
+                            timeoutTriggered = false
+                        }, buydelayTime)
+                    }
+                }else{
+                    if (passedCloudflare){
+                        console.log(paymentButton)
+                        console.log('点击Button提交')
+                        // paymentButton.trigger("click");
+                        paymentButton = null
+                        hasSubmit = true
+                    }
+                }
             }
         }
 
     }, false);
 
     try {
-        chrome.storage.local.get('enableFeature', (data) => {
-            autoBuy = data.enableFeature
+        Promise.all([
+            getStorageData('enableFeature'),
+            getStorageData('ignoreChallenge'),
+            getStorageData('repeatCheck'),
+            getStorageData('delayTime')
+        ]).then(([enableFeature,ignoreC,repeat,delayTime])=>{
+            autoBuy = ignoreC || enableFeature
+            ignoreChallenge = ignoreC
+            repeatCheck = repeat
+            buydelayTime = delayTime * 1000 || 0
+
             if (autoBuy == undefined || autoBuy == false) {
                 return
             }
@@ -238,7 +265,7 @@ function addObserver() {
                             let amountString = $('.SummaryItem--large .SummaryItem-value').text();
                             const match = amountString.match(/[\d.,]+/);
                             var amount = match ? parseFloat(match[0].replace(/,/g, '')) : 0
-                            if (amount >= 16 && (!hasSubmit || repeatCheck)) {
+                            if (amount >= 16 && (repeatCheck || !hasSubmit)) {
                                 // 1.点击checkbox
                                 $('input:checkbox').trigger("click");
 
@@ -269,21 +296,6 @@ function addObserver() {
                                 }
                             })
                         }
-
-                        // if (mutation.removedNodes.length > 0) {
-                        //     mutation.removedNodes.forEach((removedNode) => {
-                        //         if (
-                        //             removedNode.nodeType === Node.ELEMENT_NODE &&
-                        //             removedNode.classList.contains('CommonLayout-checkout')
-                        //         ) {
-                        //             console.log('移除Check Out,进行重置');
-                        //             // 在这里触发你需要的事件
-                        //             alipaySpan = null
-                        //             paymentButton = null
-                        //             cfturnstile = null
-                        //         }
-                        //     });
-                        // }
                     }
                 }
             });
@@ -294,13 +306,8 @@ function addObserver() {
                 subtree: true
             });
 
-        });
-        chrome.storage.local.get('ignoreChallenge', (data) => {
-            ignoreChallenge = data.ignoreChallenge
         })
-        chrome.storage.local.get('repeatCheck', (data) => {
-            repeatCheck = data.repeatCheck
-        })
+
     } catch (e) {
         console.log(e.message)
     }
@@ -344,6 +351,17 @@ function sendAlertEmail(authOrderId) {
                 .catch(error => console.error('Error:', error)); // 捕获错误
         }
     });
+}
+
+function updateAutoBuy(){
+    Promise.all([
+        getStorageData('ignoreChallenge'),
+        getStorageData('enableFeature'),
+        getStorageData('delayTime')
+    ]).then(([ignoreChallenge,enableFeature,delayTime])=>{
+        autoBuy = ignoreChallenge || enableFeature
+        buydelayTime = delayTime * 1000 || 0
+    })
 }
 
 // 封装的弹窗方法
