@@ -218,7 +218,7 @@ function addObserver() {
                         setTimeout(() => {
                             console.log(paymentButton)
                             console.log('点击Button提交')
-                            // paymentButton.trigger("click");
+                            paymentButton.trigger("click");
                             paymentButton = null
                             hasSubmit = true
                             timeoutTriggered = false
@@ -228,7 +228,7 @@ function addObserver() {
                     if (passedCloudflare){
                         console.log(paymentButton)
                         console.log('点击Button提交')
-                        // paymentButton.trigger("click");
+                        paymentButton.trigger("click");
                         paymentButton = null
                         hasSubmit = true
                     }
