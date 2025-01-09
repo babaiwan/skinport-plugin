@@ -37,6 +37,7 @@
     "downloads"
   ],
   "host_permissions": [
-    "https://skinport.com/*"
+    "https://skinport.com/*",
+    "<all_urls>"
   ]
 }

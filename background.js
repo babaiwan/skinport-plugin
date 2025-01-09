@@ -323,37 +323,97 @@ chrome.runtime.onInstalled.addListener(() => {
 
 // background.js
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
-    if (message.type === 'activeAuthCode') {
-        let activationCode = message.activationCode
+    switch (message.type){
+        case 'fillCvv':
+            console.log('Received fillCvv request')
+            chrome.scripting.executeScript({
+                target: {tabId: sender.tab.id,allFrames:true},
+                func: fillCvvField,
+                args: ["000"] // pass "000" as CVV
+            }, (injectionResult) => {
+                // 执行完脚本后，将结果通过 sendResponse 返回给 content.js
+                console.log(injectionResult)
+                if (injectionResult && injectionResult[0]?.result) {
+                    sendResponse({ success: true, message: 'CVV filled successfully' });
+                } else {
+                    sendResponse({ success: false, message: 'Failed to fill CVV' });
+                }
+            });
+            return true;  // 表示我们需要异步响应)
+        case 'activeAuthCode':
+            let activationCode = message.activationCode
 
-        const params = new URLSearchParams({
-            authCode: activationCode,
-            loginId: chrome.runtime.id
-        }).toString();
+            const params = new URLSearchParams({
+                authCode: activationCode,
+                loginId: chrome.runtime.id
+            }).toString();
 
-        const apiUrl = 'https://www.hangknife.com/api/base/activeAuthCode';
-        fetch(`${apiUrl}?${params}`).then(response => {
-            if (!response.ok) {
-                throw new Error('Network response was not ok');
-            }
-            return response.json(); // 返回一个Promise
-        }).then(json => {
-            if (json.flag == 'T') {
-                sendResponse({success: true});
-                connectWebSocket();
-                chrome.tabs.query({}, (tabs) => {
-                    const targetUrl = 'https://skinport.com/zh/cart';  // 设置重定向的目标 URL
-                    chrome.tabs.update(tabs[0].id, {url: targetUrl})
-                });
-            } else {
-                sendResponse({success: false, message: json.data});
-            }
-        }).catch(error => {
-            sendResponse({success: false});
-        });
+            const apiUrl = 'https://www.hangknife.com/api/base/activeAuthCode';
+            fetch(`${apiUrl}?${params}`).then(response => {
+                if (!response.ok) {
+                    throw new Error('Network response was not ok');
+                }
+                return response.json(); // 返回一个Promise
+            }).then(json => {
+                if (json.flag == 'T') {
+                    sendResponse({success: true});
+                    connectWebSocket();
+                    chrome.tabs.query({}, (tabs) => {
+                        const targetUrl = 'https://skinport.com/zh/cart';  // 设置重定向的目标 URL
+                        chrome.tabs.update(tabs[0].id, {url: targetUrl})
+                    });
+                } else {
+                    sendResponse({success: false, message: json.data});
+                }
+            }).catch(error => {
+                sendResponse({success: false});
+            });
 
-        return true;
-    }else if(message.type === 'checkActiveTabAndSocket'){
-        checkActiveTabAndSocket(message.data)
+            return true;
+        case 'checkActiveTabAndSocket':
+            checkActiveTabAndSocket(message.data)
+            break;
     }
 });
+
+// function fillCvvField(cvvValue) {
+//     const cvvInput = document.querySelector('input[id^="adyen-checkout-encryptedSecurityCode-"]')
+//     if (cvvInput) {
+//         cvvInput.focus({focusVisible:true})
+//         document.execCommand('selectAll',false,null);
+//         document.execCommand('insertText',false,cvvValue)
+//         console.log('Prefill CVV:',cvvValue)
+//         return true
+//     }else{
+//         return false
+//     }
+// }
+
+function fillCvvField(cvvValue) {
+    return new Promise((resolve,reject) => {
+        if (document.getElementById('shiftTabField')){
+            // 把监听事件传入all iframe 创建 MutationObserver 来监听 DOM 变化
+            const observer = new MutationObserver((mutationsList) => {
+                for (const mutation of mutationsList) {
+                    // 检查是否有新元素被添加到 DOM 中
+                    if (mutation.type === 'childList') {
+                        const input = document.querySelector('input[id^="adyen-checkout-encryptedSecurityCode-"]');
+                        if (input) {
+                            observer.disconnect(); // 停止监听
+
+                            input.focus();     // 聚焦输入框
+                            input.value = '000';  // 输入值
+
+                            resolve(true)
+                        }
+                    }
+                }
+            });
+
+            // 配置 MutationObserver，监听子元素变化
+            observer.observe(document.body, { childList: true, subtree: true });
+        }else{
+            reject(false)
+        }
+    })
+}
