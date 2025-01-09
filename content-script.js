@@ -17,7 +17,6 @@ var hasCvvInput = false
 var ignoreChallenge = false;
 var repeatCheck = false;
 var hasSubmit = false;
-var hasFillCvv = false
 var alipaySpan = null;
 var paymentButton;
 var cfturnstile;
@@ -319,7 +318,6 @@ function addObserver() {
                                 ) {
                                     console.log('移除Check Out,进行重置');
                                     // 在这里触发你需要的事件
-                                    hasFillCvv = false
                                     iframe.removeEventListener('load',fillCvvCode)
                                 }
                             });
