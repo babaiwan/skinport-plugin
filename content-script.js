@@ -332,13 +332,13 @@ function fillCvvCode() {
 // 提交订单的定时
 function checkCanSubmitOrder() {
     let timeoutTriggered;
-    if (cfturnstile && !paymentSubmit) {
+    if (cfturnstile) {
 
         // 支付宝
         if (alipaySpan && paymentMethod === 0) {
             alipaySpan.trigger("click")
-            paymentSubmit = true
-            if (paymentButton && (ignoreChallenge || passedCloudflare)) {
+            if (!paymentSubmit && paymentButton && (ignoreChallenge || passedCloudflare)) {
+                paymentSubmit = true
                 if (ignoreChallenge) {
                     if (!timeoutTriggered) {
                         timeoutTriggered = true; // 标记为已触发
