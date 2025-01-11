@@ -209,9 +209,45 @@ function addObserver() {
             passedCloudflare = true
         }
 
-    }, false);
+        let timeoutTriggered;
+        if (cfturnstile) {
 
-    setInterval(checkCanSubmitOrder, 1 * 1000);
+            // 支付宝
+            if (alipaySpan && paymentMethod === 0) {
+                alipaySpan.trigger("click")
+                if (!paymentSubmit && paymentButton && (ignoreChallenge || passedCloudflare)) {
+                    paymentSubmit = true
+                    if (ignoreChallenge) {
+                        if (!timeoutTriggered) {
+                            timeoutTriggered = true; // 标记为已触发
+                            setTimeout(() => {
+                                console.log(paymentButton)
+                                console.log('点击Button提交')
+                                paymentButton.trigger("click");
+                                paymentButton = null
+                                timeoutTriggered = false
+                            }, buydelayTime)
+                        }
+                    } else {
+                        if (passedCloudflare) {
+                            console.log(paymentButton)
+                            console.log('点击Button提交')
+                            paymentButton.trigger("click");
+                            paymentButton = null
+                        }
+                    }
+                }
+            }
+
+            // 信用卡
+            if (fillCvvInput && cardPayButton && paymentMethod === 1) {
+                console.log('提交信用卡支付')
+                paymentSubmit = true
+                document.querySelector('.adyen-checkout__button--pay').click()
+            }
+        }
+
+    }, false);
 
     try {
         Promise.all([
@@ -326,47 +362,6 @@ function fillCvvCode() {
         chrome.runtime.sendMessage({type: 'fillCvv'}).then(_ => {
             fillCvvInput = true
         })
-    }
-}
-
-// 提交订单的定时
-function checkCanSubmitOrder() {
-    let timeoutTriggered;
-    if (cfturnstile) {
-
-        // 支付宝
-        if (alipaySpan && paymentMethod === 0) {
-            alipaySpan.trigger("click")
-            if (!paymentSubmit && paymentButton && (ignoreChallenge || passedCloudflare)) {
-                paymentSubmit = true
-                if (ignoreChallenge) {
-                    if (!timeoutTriggered) {
-                        timeoutTriggered = true; // 标记为已触发
-                        setTimeout(() => {
-                            console.log(paymentButton)
-                            console.log('点击Button提交')
-                            paymentButton.trigger("click");
-                            paymentButton = null
-                            timeoutTriggered = false
-                        }, buydelayTime)
-                    }
-                } else {
-                    if (passedCloudflare) {
-                        console.log(paymentButton)
-                        console.log('点击Button提交')
-                        paymentButton.trigger("click");
-                        paymentButton = null
-                    }
-                }
-            }
-        }
-
-        // 信用卡
-        if (fillCvvInput && cardPayButton && paymentMethod === 1) {
-            console.log('提交信用卡支付')
-            paymentSubmit = true
-            document.querySelector('.adyen-checkout__button--pay').click()
-        }
     }
 }
 
