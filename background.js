@@ -397,12 +397,13 @@ function fillCvvField(cvvValue) {
                 for (const mutation of mutationsList) {
                     // 检查是否有新元素被添加到 DOM 中
                     if (mutation.type === 'childList') {
-                        const input = document.querySelector('input[id^="adyen-checkout-encryptedSecurityCode-"]');
-                        if (input) {
+                        const cvvInput = document.querySelector('input[id^="adyen-checkout-encryptedSecurityCode-"]');
+                        if (cvvInput) {
                             observer.disconnect(); // 停止监听
 
-                            input.focus();     // 聚焦输入框
-                            input.value = '000';  // 输入值
+                            cvvInput.focus({focusVisible:true})
+                            document.execCommand('selectAll',false,null);
+                            document.execCommand('insertText',false,cvvValue)
 
                             resolve(true)
                         }

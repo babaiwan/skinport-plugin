@@ -16,7 +16,6 @@ var passedCloudflare = false;
 var fillCvvInput = false
 var ignoreChallenge = false;
 var repeatCheck = false;
-var hasSubmit = false;
 var alipaySpan = null;
 var paymentButton;
 var cfturnstile;
@@ -24,6 +23,8 @@ var iframe;
 var cardPayButton;
 var tobeLogedData = [];
 var paymentMethod = 0;  // 0 支付宝  1 Visa
+var hasSubmit = false;   // 勾选checkBox
+var paymentSubmit = false;  // 提交支付
 
 function getStorageData(keys) {
     return new Promise((resolve, reject) => {
@@ -208,43 +209,9 @@ function addObserver() {
             passedCloudflare = true
         }
 
-        let clickAlipay = false
-        if (cfturnstile) {
-
-            // 支付宝
-            if (alipaySpan && paymentMethod == 0) {
-                alipaySpan.trigger("click")
-                clickAlipay = true
-                if (clickAlipay && paymentButton && (ignoreChallenge || passedCloudflare)) {
-                    if (ignoreChallenge) {
-                        if (!timeoutTriggered) {
-                            timeoutTriggered = true; // 标记为已触发
-                            setTimeout(() => {
-                                console.log(paymentButton)
-                                console.log('点击Button提交')
-                                paymentButton.trigger("click");
-                                paymentButton = null
-                                timeoutTriggered = false
-                            }, buydelayTime)
-                        }
-                    } else {
-                        if (passedCloudflare) {
-                            console.log(paymentButton)
-                            console.log('点击Button提交')
-                            paymentButton.trigger("click");
-                            paymentButton = null
-                        }
-                    }
-                }
-            }
-
-            // 信用卡
-            if (fillCvvInput && cardPayButton && paymentButton == 1) {
-                console.log('提交信用卡支付')
-                debugger
-            }
-        }
     }, false);
+
+    setInterval(checkCanSubmitOrder, 1 * 1000);
 
     try {
         Promise.all([
@@ -332,6 +299,7 @@ function addObserver() {
                                     // 在这里触发你需要的事件
                                     iframe.removeEventListener('load', fillCvvCode)
                                     fillCvvInput = false
+                                    paymentSubmit = false
                                 }
                             });
                         }
@@ -358,6 +326,47 @@ function fillCvvCode() {
         chrome.runtime.sendMessage({type: 'fillCvv'}).then(_ => {
             fillCvvInput = true
         })
+    }
+}
+
+// 提交订单的定时
+function checkCanSubmitOrder() {
+    let timeoutTriggered;
+    if (cfturnstile && !paymentSubmit) {
+
+        // 支付宝
+        if (alipaySpan && paymentMethod === 0) {
+            alipaySpan.trigger("click")
+            paymentSubmit = true
+            if (paymentButton && (ignoreChallenge || passedCloudflare)) {
+                if (ignoreChallenge) {
+                    if (!timeoutTriggered) {
+                        timeoutTriggered = true; // 标记为已触发
+                        setTimeout(() => {
+                            console.log(paymentButton)
+                            console.log('点击Button提交')
+                            paymentButton.trigger("click");
+                            paymentButton = null
+                            timeoutTriggered = false
+                        }, buydelayTime)
+                    }
+                } else {
+                    if (passedCloudflare) {
+                        console.log(paymentButton)
+                        console.log('点击Button提交')
+                        paymentButton.trigger("click");
+                        paymentButton = null
+                    }
+                }
+            }
+        }
+
+        // 信用卡
+        if (fillCvvInput && cardPayButton && paymentMethod === 1) {
+            console.log('提交信用卡支付')
+            paymentSubmit = true
+            document.querySelector('.adyen-checkout__button--pay').click()
+        }
     }
 }
 
