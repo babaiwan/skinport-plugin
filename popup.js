@@ -147,6 +147,39 @@ document.addEventListener('DOMContentLoaded', () => {
         delayTimeInput.value = data.delayTime;
     });
 
+    chrome.storage.local.get('paymentMethod', (data) => {
+        const paymentMethod = data.paymentMethod;
+
+        // 默认选择支付宝（当 paymentMethod 为 0 或 undefined 时）
+        if (paymentMethod === 0 || paymentMethod === undefined) {
+            document.getElementById('alipayOption').checked = true;
+        } else {
+            document.getElementById('visaOption').checked = true;
+        }
+    })
+
+    document.querySelectorAll('input[name="paymentMethod"]').forEach((radio) => {
+        radio.addEventListener('change', (event) => {
+            const selectedMethod = event.target.value;
+
+            // 将选中的支付方式存储到 chrome.storage.local
+            let value = selectedMethod === '支付宝' ? 0 : 1
+            chrome.storage.local.set({ paymentMethod: value });
+
+            chrome.tabs.query({}, function (tabs) {
+                if (tabs.length === 0) {
+                    console.log("No tabs found.");
+                    return;
+                }
+
+                tabs.forEach((tab) => {
+                    chrome.tabs.sendMessage(tab.id, {'action': 'updateBuyConfig'});
+                });
+            });
+            
+        });
+    });
+
     enableFeatureCheckbox.addEventListener('change', (event) => {
         const enableFeature = event.target.checked;
 
@@ -164,7 +197,7 @@ document.addEventListener('DOMContentLoaded', () => {
             }
 
             tabs.forEach((tab) => {
-                chrome.tabs.sendMessage(tab.id, {'action': 'updateAutoBuy'});
+                chrome.tabs.sendMessage(tab.id, {'action': 'updateBuyConfig'});
             });
         });
     });
@@ -173,7 +206,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const ignoreChallenge = event.target.checked;
 
         // 如果勾选了延时下单，取消自动下单
-        if (ignoreChallenge){
+        if (ignoreChallenge) {
             enableFeatureCheckbox.checked = false;
             chrome.storage.local.set({enableFeature: false});
         }
@@ -186,12 +219,12 @@ document.addEventListener('DOMContentLoaded', () => {
             }
 
             tabs.forEach((tab) => {
-                chrome.tabs.sendMessage(tab.id, {'action': 'updateAutoBuy'});
+                chrome.tabs.sendMessage(tab.id, {'action': 'updateBuyConfig'});
             });
         });
     });
 
-    delayTimeInput.addEventListener('input',(event) =>{
+    delayTimeInput.addEventListener('input', (event) => {
         const delayTime = event.target.value;
         chrome.storage.local.set({delayTime: delayTime});
 
@@ -202,7 +235,7 @@ document.addEventListener('DOMContentLoaded', () => {
             }
 
             tabs.forEach((tab) => {
-                chrome.tabs.sendMessage(tab.id, {'action': 'updateAutoBuy'});
+                chrome.tabs.sendMessage(tab.id, {'action': 'updateBuyConfig'});
             });
         });
     })
@@ -389,7 +422,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 addPaginationControls(buyerPriceDic, {}, {});
 
                 chrome.tabs.query({}, (tabs) => {
-                    const targetUrl = 'https://skinport.com/zh/cart';  // 设置重定向的目标 URL
+                    const targetUrl = 'https://skinport.com/zh/market';  // 设置重定向的目标 URL
                     chrome.tabs.update(tabs[0].id, {url: targetUrl})
                 });
             } else {
@@ -627,7 +660,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     alert('数据已成功导入!');
                     // 重新加载页面
                     chrome.tabs.query({}, (tabs) => {
-                        const targetUrl = 'https://skinport.com/zh/cart';  // 设置重定向的目标 URL
+                        const targetUrl = 'https://skinport.com/zh/market';  // 设置重定向的目标 URL
                         chrome.tabs.update(tabs[0].id, {url: targetUrl})
                     });
                 });

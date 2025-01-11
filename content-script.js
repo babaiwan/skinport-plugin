@@ -13,7 +13,7 @@ let profitData = 0;
 let minAddCartPriceData = 0
 const cartApi = 'https://skinport.com/api/cart'
 var passedCloudflare = false;
-var hasCvvInput = false
+var fillCvvInput = false
 var ignoreChallenge = false;
 var repeatCheck = false;
 var hasSubmit = false;
@@ -22,7 +22,8 @@ var paymentButton;
 var cfturnstile;
 var iframe;
 var cardPayButton;
-var tobeLogedData = []
+var tobeLogedData = [];
+var paymentMethod = 0;  // 0 支付宝  1 Visa
 
 function getStorageData(keys) {
     return new Promise((resolve, reject) => {
@@ -98,7 +99,7 @@ chrome.runtime.onMessage.addListener(function (message, sender, sendResponse) {
                         // 刷新页面,自动结账
                         showAutoDisappearPopup(responseArr.length + '件成功添加至购物车!', 10 * 1000);
                         if (cartPrice >= 1600) {
-                            window.location.replace('https://skinport.com/zh/cart');
+                            window.location.href = "https://skinport.com/zh/cart"
                             Logger.log()
                         }
                     })
@@ -108,8 +109,8 @@ chrome.runtime.onMessage.addListener(function (message, sender, sendResponse) {
 
                 break;
             case "redirectSkinport":
-                console.log('定期检查,跳转至cart页面.....')
-                window.location.href = "https://skinport.com/zh/cart";
+                console.log('定期检查,跳转至market页面.....')
+                window.location.href = "https://skinport.com/zh/market";
                 break;
             case "info":
                 console.log(message.data)
@@ -129,8 +130,8 @@ chrome.runtime.onMessage.addListener(function (message, sender, sendResponse) {
             case "updateRepeatCheck":
                 repeatCheck = message.value
                 break;
-            case "updateAutoBuy":
-                updateAutoBuy()
+            case "updateBuyConfig":
+                updateBuyConfig()
                 break;
             default:
                 break;
@@ -193,60 +194,71 @@ function formatterGameId(gameId) {
 
 function addObserver() {
     console.log('添加监听函数')
-    // window.addEventListener('message', function (event) {
-    //     let data;
-    //     if (typeof event.data === 'string') {
-    //         data = JSON.parse(event.data); // 尝试将字符串解析为 JSON 对象
-    //     } else {
-    //         data = event.data; // 如果不是字符串，直接使用 JSON 对象
-    //     }
-    //     // console.log(data)
-    //
-    //     if (data.type === "deviceFingerprint") {
-    //         console.log('passedCloudflare')
-    //         passedCloudflare = true
-    //     }
-    //
-    //     // 支付宝支付
-    //     let clickAlipay = false
-    //     if (alipaySpan && cfturnstile) {
-    //         alipaySpan.trigger("click")
-    //         clickAlipay = true
-    //         if (clickAlipay && paymentButton && (ignoreChallenge || passedCloudflare)) {
-    //             if (ignoreChallenge) {
-    //                 if (!timeoutTriggered){
-    //                     timeoutTriggered = true; // 标记为已触发
-    //                     setTimeout(() => {
-    //                         console.log(paymentButton)
-    //                         console.log('点击Button提交')
-    //                         paymentButton.trigger("click");
-    //                         paymentButton = null
-    //                         timeoutTriggered = false
-    //                     }, buydelayTime)
-    //                 }
-    //             }else{
-    //                 if (passedCloudflare){
-    //                     console.log(paymentButton)
-    //                     console.log('点击Button提交')
-    //                     paymentButton.trigger("click");
-    //                     paymentButton = null
-    //                 }
-    //             }
-    //         }
-    //     }
-    // }, false);
+    window.addEventListener('message', function (event) {
+        let data;
+        if (typeof event.data === 'string') {
+            data = JSON.parse(event.data); // 尝试将字符串解析为 JSON 对象
+        } else {
+            data = event.data; // 如果不是字符串，直接使用 JSON 对象
+        }
+        // console.log(data)
+
+        if (data.type === "deviceFingerprint") {
+            console.log('passedCloudflare')
+            passedCloudflare = true
+        }
+
+        let clickAlipay = false
+        if (cfturnstile) {
+
+            // 支付宝
+            if (alipaySpan && paymentMethod == 0) {
+                alipaySpan.trigger("click")
+                clickAlipay = true
+                if (clickAlipay && paymentButton && (ignoreChallenge || passedCloudflare)) {
+                    if (ignoreChallenge) {
+                        if (!timeoutTriggered) {
+                            timeoutTriggered = true; // 标记为已触发
+                            setTimeout(() => {
+                                console.log(paymentButton)
+                                console.log('点击Button提交')
+                                paymentButton.trigger("click");
+                                paymentButton = null
+                                timeoutTriggered = false
+                            }, buydelayTime)
+                        }
+                    } else {
+                        if (passedCloudflare) {
+                            console.log(paymentButton)
+                            console.log('点击Button提交')
+                            paymentButton.trigger("click");
+                            paymentButton = null
+                        }
+                    }
+                }
+            }
+
+            // 信用卡
+            if (fillCvvInput && cardPayButton && paymentButton == 1) {
+                console.log('提交信用卡支付')
+                debugger
+            }
+        }
+    }, false);
 
     try {
         Promise.all([
             getStorageData('enableFeature'),
             getStorageData('ignoreChallenge'),
             getStorageData('repeatCheck'),
-            getStorageData('delayTime')
-        ]).then(([enableFeature,ignoreC,repeat,delayTime])=>{
+            getStorageData('delayTime'),
+            getStorageData('paymentMethod')
+        ]).then(([enableFeature, ignoreC, repeat, delayTime, method]) => {
             autoBuy = ignoreC || enableFeature
             ignoreChallenge = ignoreC
             repeatCheck = repeat
             buydelayTime = delayTime * 1000 || 0
+            paymentMethod = method || 0
 
             if (autoBuy == undefined || autoBuy == false) {
                 return
@@ -298,11 +310,11 @@ function addObserver() {
                                     cfturnstile = node_cfturnstile
                                     console.log('找到 cfturnstile 元素:', node_cfturnstile);
                                 }
-                                if (node_cardPayButton.length > 0){
+                                if (node_cardPayButton.length > 0) {
                                     cardPayButton = node_cardPayButton
                                     console.log('找到 cardPayButton 元素:', node_cfturnstile);
                                 }
-                                if (node_iframe.length > 0){
+                                if (node_iframe.length > 0) {
                                     iframe = node_iframe[0]
                                     console.log('找到 node_iframe 元素:', node_cfturnstile);
                                     iframe.addEventListener('load', fillCvvCode);
@@ -310,7 +322,7 @@ function addObserver() {
                             })
                         }
 
-                        if (mutation.removedNodes.length > 0){
+                        if (mutation.removedNodes.length > 0) {
                             mutation.removedNodes.forEach((removedNode) => {
                                 if (
                                     removedNode.nodeType === Node.ELEMENT_NODE &&
@@ -318,7 +330,8 @@ function addObserver() {
                                 ) {
                                     console.log('移除Check Out,进行重置');
                                     // 在这里触发你需要的事件
-                                    iframe.removeEventListener('load',fillCvvCode)
+                                    iframe.removeEventListener('load', fillCvvCode)
+                                    fillCvvInput = false
                                 }
                             });
                         }
@@ -340,10 +353,12 @@ function addObserver() {
 }
 
 // 信用卡支付
-function fillCvvCode(){
-    chrome.runtime.sendMessage({type:'fillCvv'}).then(_=>{
-        debugger
-    })
+function fillCvvCode() {
+    if (paymentMethod == 1) {
+        chrome.runtime.sendMessage({type: 'fillCvv'}).then(_ => {
+            fillCvvInput = true
+        })
+    }
 }
 
 function reloadCsrfAndCurrency() {
@@ -386,14 +401,16 @@ function sendAlertEmail(authOrderId) {
     });
 }
 
-function updateAutoBuy(){
+function updateBuyConfig() {
     Promise.all([
         getStorageData('ignoreChallenge'),
         getStorageData('enableFeature'),
-        getStorageData('delayTime')
-    ]).then(([ignoreChallenge,enableFeature,delayTime])=>{
+        getStorageData('delayTime'),
+        getStorageData('paymentMethod')
+    ]).then(([ignoreChallenge, enableFeature, delayTime, payMethod]) => {
         autoBuy = ignoreChallenge || enableFeature
         buydelayTime = delayTime * 1000 || 0
+        paymentMethod = payMethod || 0
     })
 }
 

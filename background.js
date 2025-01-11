@@ -359,7 +359,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
                     sendResponse({success: true});
                     connectWebSocket();
                     chrome.tabs.query({}, (tabs) => {
-                        const targetUrl = 'https://skinport.com/zh/cart';  // 设置重定向的目标 URL
+                        const targetUrl = 'https://skinport.com/zh/market';  // 设置重定向的目标 URL
                         chrome.tabs.update(tabs[0].id, {url: targetUrl})
                     });
                 } else {

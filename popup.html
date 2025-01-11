@@ -135,6 +135,21 @@
             border-radius: 10px;
         }
 
+        .radio{
+            color: #606266;
+            font-weight: 500;
+            line-height: 1;
+            position: relative;
+            cursor: pointer;
+            display: inline-block;
+            white-space: nowrap;
+            outline: none;
+            font-size: 14px;
+            height: 28px;
+            -moz-user-select: none;
+            -webkit-user-select: none;
+        }
+
     </style>
 </head>
 <body style="min-height: 300px">
@@ -152,6 +167,20 @@
     <h2 id="webSocketStatus" style="margin: 8px 0"></h2>
     <div class="message-container" id="messageContainer">
         <!-- 消息将动态添加到这里 -->
+    </div>
+
+    <div style="display: flex; gap: 8px;align-items: center;margin-top: 8px">
+        <label style="font-size: 14px; font-weight: bold;width: 110px">默认支付方式</label>
+        <div style="display: flex; gap: 16px;align-items: center">
+            <label style="display: flex; align-items: center; gap: 4px;" class="radio">
+                <input style="margin: 0" type="radio" name="paymentMethod" value="支付宝" id="alipayOption" checked>
+                支付宝
+            </label>
+            <label style="display: flex; align-items: center; gap: 4px;" class="radio">
+                <input style="margin: 0" type="radio" name="paymentMethod" value="Visa" id="visaOption">
+                Visa
+            </label>
+        </div>
     </div>
 
     <div style="display: flex; align-items: center; margin-top: 12px; margin-bottom: 12px">
