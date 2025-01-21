@@ -208,42 +208,7 @@ function addObserver() {
             console.log('passedCloudflare')
             passedCloudflare = true
         }
-
-        let timeoutTriggered;
-        if (cfturnstile && !paymentSubmit) {
-            // 支付宝
-            if (alipaySpan && paymentMethod === 0) {
-                alipaySpan.trigger("click")
-                if (paymentButton && (ignoreChallenge || passedCloudflare)) {
-                    paymentSubmit = true
-                    if (ignoreChallenge) {
-                        if (!timeoutTriggered) {
-                            timeoutTriggered = true; // 标记为已触发
-                            setTimeout(() => {
-                                console.log(paymentButton)
-                                console.log('点击Button提交')
-                                paymentButton.trigger("click");
-                                paymentButton = null
-                                timeoutTriggered = false
-                            }, buydelayTime)
-                        }
-                    } else {
-                        if (passedCloudflare) {
-                            console.log(paymentButton)
-                            console.log('点击Button提交')
-                            paymentButton.trigger("click");
-                            paymentButton = null
-                        }
-                    }
-                }
-            }
-            // 信用卡
-            if (fillCvvInput && cardPayButton && paymentMethod === 1 && (ignoreChallenge || passedCloudflare)) {
-                console.log('提交信用卡支付')
-                paymentSubmit = true
-                cardPayButton.trigger("click");
-            }
-        }
+        checkCanSubmit()
 
     }, false);
 
@@ -325,6 +290,7 @@ function addObserver() {
                                     console.log('找到 node_iframe 元素:', node_cfturnstile);
                                     iframe.addEventListener('load', fillCvvCode);
                                 }
+                                checkCanSubmit()
                             })
                         }
 
@@ -356,6 +322,44 @@ function addObserver() {
 
     } catch (e) {
         console.log(e.message)
+    }
+}
+
+function checkCanSubmit(){
+    let timeoutTriggered = false
+    if (cfturnstile && !paymentSubmit) {
+        // 支付宝
+        if (alipaySpan && paymentMethod === 0) {
+            alipaySpan.trigger("click")
+            if (paymentButton && (ignoreChallenge || passedCloudflare)) {
+                paymentSubmit = true
+                if (ignoreChallenge) {
+                    if (!timeoutTriggered) {
+                        timeoutTriggered = true; // 标记为已触发
+                        setTimeout(() => {
+                            console.log(paymentButton)
+                            console.log('点击Button提交')
+                            paymentButton.trigger("click");
+                            paymentButton = null
+                            timeoutTriggered = false
+                        }, buydelayTime)
+                    }
+                } else {
+                    if (passedCloudflare) {
+                        console.log(paymentButton)
+                        console.log('点击Button提交')
+                        paymentButton.trigger("click");
+                        paymentButton = null
+                    }
+                }
+            }
+        }
+        // 信用卡
+        if (fillCvvInput && cardPayButton && paymentMethod === 1 && (ignoreChallenge || passedCloudflare)) {
+            console.log('提交信用卡支付')
+            paymentSubmit = true
+            cardPayButton.trigger("click");
+        }
     }
 }
 
