@@ -297,7 +297,11 @@ function addObserver() {
                                 let node_cfturnstile = $(node).find('#cf-turnstile');
 
                                 let node_iframe = $(node).find("span[data-cse='encryptedSecurityCode'] iframe.js-iframe");
-                                let node_cardPayButton = $(node).find('span.adyen-checkout__button__text:contains("支付")')
+                                // let node_cardPayButton = $(node).find('span.adyen-checkout__button__text:contains("支付")')
+                                let node_cardPayButton = $(node).find('span.adyen-checkout__button__text').filter(function() {
+                                    // 通过包含关键字判断按钮文本
+                                    return $(this).text().includes('支付') || $(this).text().includes('确认预先授权');
+                                });
 
                                 if (node_alipaySpan.length > 0) {
                                     alipaySpan = node_alipaySpan
@@ -312,8 +316,9 @@ function addObserver() {
                                     console.log('找到 cfturnstile 元素:', node_cfturnstile);
                                 }
                                 if (node_cardPayButton.length > 0) {
-                                    cardPayButton = node_cardPayButton
-                                    console.log('找到 cardPayButton 元素:', node_cfturnstile);
+                                    // cardPayButton = node_cardPayButton
+                                    cardPayButton = node_cardPayButton.closest('button')
+                                    console.log('找到 cardPayButton 元素:', cardPayButton);
                                 }
                                 if (node_iframe.length > 0) {
                                     iframe = node_iframe[0]
