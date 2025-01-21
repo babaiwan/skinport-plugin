@@ -210,12 +210,11 @@ function addObserver() {
         }
 
         let timeoutTriggered;
-        if (cfturnstile) {
-
+        if (cfturnstile && !paymentSubmit) {
             // 支付宝
             if (alipaySpan && paymentMethod === 0) {
                 alipaySpan.trigger("click")
-                if (!paymentSubmit && paymentButton && (ignoreChallenge || passedCloudflare)) {
+                if (paymentButton && (ignoreChallenge || passedCloudflare)) {
                     paymentSubmit = true
                     if (ignoreChallenge) {
                         if (!timeoutTriggered) {
@@ -238,13 +237,12 @@ function addObserver() {
                     }
                 }
             }
-
             // 信用卡
             if (fillCvvInput && cardPayButton && paymentMethod === 1) {
-                console.log('提交信用卡支付')
-                paymentSubmit = true
-                document.querySelector('.adyen-checkout__button--pay').click()
-            }
+                    console.log('提交信用卡支付')
+                    paymentSubmit = true
+                    document.querySelector('.adyen-checkout__button--pay').click()
+                }
         }
 
     }, false);
