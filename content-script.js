@@ -238,11 +238,11 @@ function addObserver() {
                 }
             }
             // 信用卡
-            if (fillCvvInput && cardPayButton && paymentMethod === 1) {
-                    console.log('提交信用卡支付')
-                    paymentSubmit = true
-                    document.querySelector('.adyen-checkout__button--pay').click()
-                }
+            if (fillCvvInput && cardPayButton && paymentMethod === 1 && (ignoreChallenge || passedCloudflare)) {
+                console.log('提交信用卡支付')
+                paymentSubmit = true
+                cardPayButton.trigger("click");
+            }
         }
 
     }, false);
