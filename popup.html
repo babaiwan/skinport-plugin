@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <script src="../popup.js"></script>
+    <script src="../js/xlsx.full.min.js"></script>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            margin: 0;
+            padding: 10px;
+            background-color: #f5f5f5;
+            width: 750px;
+        }
+
+        .message-container {
+            height: 155px;
+            overflow: auto;
+        }
+
+        h1 {
+            color: #333;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 10px;
+        }
+
+        th, td {
+            border: 1px solid #ccc;
+            padding: 8px;
+            text-align: left;
+        }
+
+        th {
+            background-color: #007bff;
+            color: white;
+        }
+
+        tr:nth-child(even) {
+            background-color: #f2f2f2;
+        }
+
+        tr:hover {
+            background-color: #ddd;
+        }
+
+        .input-container {
+            width: 100%;
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 10px;
+        }
+
+        input {
+            flex: 1;
+            padding: 8px;
+            margin-right: 10px;
+            border: 1px solid #ccc;
+            border-radius: 4px;
+        }
+
+        input:last-child {
+            margin-right: 0;
+        }
+
+        button {
+            padding: 8px 12px;
+            background-color: #28a745;
+            color: white;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+        }
+
+        button:hover {
+            background-color: #218838;
+        }
+
+        .pagination {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            margin-top: 15px;
+        }
+
+        .pagination button {
+            padding: 8px 12px;
+            margin: 0 5px;
+            border: 1px solid #007bff;
+            background-color: white;
+            color: #007bff;
+            border-radius: 4px;
+            cursor: pointer;
+            transition: background-color 0.3s;
+        }
+
+        .pagination button.active {
+            background-color: #007bff;
+            color: white;
+            font-weight: bold;
+        }
+
+        .pagination button:hover:not(.active) {
+            background-color: #f0f0f0;
+        }
+
+        .pagination button:disabled {
+            background-color: #e9ecef;
+            color: #6c757d;
+            cursor: not-allowed;
+        }
+
+        /* 蒙版样式 */
+        .overlay {
+            display: none; /* 默认隐藏 */
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.7);
+            color: white;
+            justify-content: center;
+            align-items: center;
+            z-index: 9999;
+            text-align: center;
+        }
+
+        .overlay-content {
+            padding: 20px;
+            background: rgba(0, 0, 0, 0.8);
+            border-radius: 10px;
+        }
+
+        .radio{
+            color: #606266;
+            font-weight: 500;
+            line-height: 1;
+            position: relative;
+            cursor: pointer;
+            display: inline-block;
+            white-space: nowrap;
+            outline: none;
+            font-size: 14px;
+            height: 28px;
+            -moz-user-select: none;
+            -webkit-user-select: none;
+        }
+
+    </style>
+</head>
+<body style="min-height: 300px">
+<!-- 激活蒙版 -->
+<div id="overlay" class="overlay">
+    <div class="overlay-content">
+        <p>插件尚未激活或激活码过期，请先激活！</p>
+        <input type="text" id="activationCode" placeholder="请输入激活码" required>
+        <button id="activateBtn">激活插件</button>
+    </div>
+</div>
+
+<!-- 插件主内容 -->
+<div id="content" style="display: none;">
+    <h2 id="webSocketStatus" style="margin: 8px 0"></h2>
+    <div class="message-container" id="messageContainer">
+        <!-- 消息将动态添加到这里 -->
+    </div>
+
+    <div style="display: flex; gap: 8px;align-items: center;margin-top: 8px">
+        <label style="font-size: 14px; font-weight: bold;width: 110px">默认支付方式</label>
+        <div style="display: flex; gap: 16px;align-items: center">
+            <label style="display: flex; align-items: center; gap: 4px;" class="radio">
+                <input style="margin: 0" type="radio" name="paymentMethod" value="支付宝" id="alipayOption" checked>
+                支付宝
+            </label>
+            <label style="display: flex; align-items: center; gap: 4px;" class="radio">
+                <input style="margin: 0" type="radio" name="paymentMethod" value="Visa" id="visaOption">
+                Visa
+            </label>
+        </div>
+    </div>
+
+    <div style="display: flex; align-items: center; margin-top: 12px; margin-bottom: 12px">
+        <!-- Switch 开关 -->
+        <div style="display: flex; align-items: center; flex: 1;">
+            <!-- 输入邮箱地址 -->
+            <div style="display: flex">
+                <input style="width: 90px" type="text" id="emailInput" placeholder="邮箱地址">
+                <input style="width: 55px" type="text" id="profitRate" placeholder="低于求购倍数">
+                <input style="width: 55px" type="text" id="minAddCartPrice" placeholder="最低价格">
+                <input style="width: 55px" type="text" id="profit" placeholder="净利润">
+            </div>
+            <div style="display: flex; align-items: center; margin-left: 12px">
+
+                <div style="display: flex;align-items: center;margin-right: 8px">
+                    <label for="repeatCheck">重复下单:</label>
+                    <input type="checkbox" id="repeatCheck" checked style="margin: 0">
+                </div>
+
+                <div id="enableFeatureDiv" style="display: flex;align-items: center;margin-right: 8px">
+                    <label for="enableFeature">自动下单:</label>
+                    <input type="checkbox" id="enableFeature" checked style="margin: 0">
+                </div>
+
+                <div id="ignoreChallengeDiv" style="display: flex;align-items: center;margin-right: 8px">
+                    <label for="ignoreChallenge">延时下单:</label>
+                    <input type="checkbox" id="ignoreChallenge" style="margin: 0">
+                    <input type="number" id="delayTime" placeholder="延时s" style="margin-left: 10px;width: 55px" min="1">
+                </div>
+
+                <button id="reloadOrder">重新加载</button>
+            </div>
+        </div>
+    </div>
+
+    <div>
+        <div class="input-container">
+            <!-- 添加搜索框 -->
+            <input type="text" id="searchInput" placeholder="搜索 MarketHashName...">
+            <button id="searchButton">搜索</button>
+            <button style="margin-left: 8px" id="exportOrderData">导出Excel</button>
+            <button style="margin-left: 8px" id="importOrderData">导入Excel</button>
+            <button style="margin-left: 8px" id="exportLogs">导出日志</button>
+        </div>
+        <table id="settingsTable">
+            <thead>
+            <tr>
+                <th style="width:400px">MarketHashName</th>
+                <th>告警价格</th>
+                <th>磨损区间(告警价格)</th>
+                <th>模板区间(告警价格)</th>
+            </tr>
+            </thead>
+            <tbody>
+            <!-- 这里会动态添加设置 -->
+            </tbody>
+        </table>
+        <div id="pageContainer"></div>
+    </div>
+</div>
+
+</body>
+</html>
