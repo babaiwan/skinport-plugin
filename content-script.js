@@ -40,7 +40,7 @@ function getStorageData(keys) {
 
 // 监听来自 background.js 的消息
 chrome.runtime.onMessage.addListener(function (message, sender, sendResponse) {
-    console.log(message);
+    // console.log(message);
     if (message.action) {
         switch (message.action) {
             case "listed":
@@ -293,7 +293,7 @@ function addObserver() {
                                     console.log('找到 node_iframe 元素:', node_cfturnstile);
                                     iframe.addEventListener('load', fillCvvCode);
                                 }
-                                checkCanSubmit()
+                                // checkCanSubmit()
                             })
                         }
 
@@ -308,6 +308,7 @@ function addObserver() {
                                     iframe.removeEventListener('load', fillCvvCode)
                                     fillCvvInput = false
                                     paymentSubmit = false
+                                    cfturnstile = null
                                 }
                             });
                         }
@@ -511,7 +512,7 @@ const Logger = {
                 // 写入到 chrome.storage.local
                 await chrome.storage.local.set({logs: logs});
 
-                console.log("Log saved:", message);
+                // console.log("Log saved:", logs);
                 tobeLogedData = []
             }
         } catch (error) {
