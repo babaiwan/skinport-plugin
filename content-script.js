@@ -265,11 +265,11 @@ function addObserver() {
                                 let node_cfturnstile = $(node).find('#cf-turnstile');
 
                                 let node_iframe = $(node).find("span[data-cse='encryptedSecurityCode'] iframe.js-iframe");
-                                // let node_cardPayButton = $(node).find('span.adyen-checkout__button__text:contains("支付")')
                                 let node_cardPayButton = $(node).find('span.adyen-checkout__button__text').filter(function () {
                                     // 通过包含关键字判断按钮文本
                                     return $(this).text().includes('支付') || $(this).text().includes('确认预先授权');
                                 });
+                                let node_checkOutButton = $(node).find('div.Checkout-close');
 
                                 if (node_alipaySpan.length > 0) {
                                     alipaySpan = node_alipaySpan
@@ -284,7 +284,6 @@ function addObserver() {
                                     console.log('找到 cfturnstile 元素:', node_cfturnstile);
                                 }
                                 if (node_cardPayButton.length > 0) {
-                                    // cardPayButton = node_cardPayButton
                                     cardPayButton = node_cardPayButton.closest('button')
                                     console.log('找到 cardPayButton 元素:', cardPayButton);
                                 }
@@ -293,25 +292,37 @@ function addObserver() {
                                     console.log('找到 node_iframe 元素:', node_cfturnstile);
                                     iframe.addEventListener('load', fillCvvCode);
                                 }
-                                // checkCanSubmit()
+                                // 结账按钮添加重置事件
+                                if (node_checkOutButton.length > 0){
+                                    node_checkOutButton[0].onclick = function (){
+                                        console.log('close check out,reset status')
+                                        if (iframe){
+                                            iframe.removeEventListener('load', fillCvvCode)
+                                        }
+                                        fillCvvInput = false
+                                        paymentSubmit = false
+                                        cfturnstile = null
+                                    }
+                                }
+                                checkCanSubmit()
                             })
                         }
 
-                        if (mutation.removedNodes.length > 0) {
-                            mutation.removedNodes.forEach((removedNode) => {
-                                if (
-                                    removedNode.nodeType === Node.ELEMENT_NODE &&
-                                    removedNode.classList.contains('CommonLayout-checkout')
-                                ) {
-                                    console.log('移除Check Out,进行重置');
-                                    // 在这里触发你需要的事件
-                                    iframe.removeEventListener('load', fillCvvCode)
-                                    fillCvvInput = false
-                                    paymentSubmit = false
-                                    cfturnstile = null
-                                }
-                            });
-                        }
+                        // if (mutation.removedNodes.length > 0) {
+                        //     mutation.removedNodes.forEach((removedNode) => {
+                        //         if (
+                        //             removedNode.nodeType === Node.ELEMENT_NODE &&
+                        //             removedNode.classList.contains('CommonLayout-checkout')
+                        //         ) {
+                        //             console.log('移除Check Out,进行重置');
+                        //             // 在这里触发你需要的事件
+                        //             iframe.removeEventListener('load', fillCvvCode)
+                        //             fillCvvInput = false
+                        //             paymentSubmit = false
+                        //             cfturnstile = null
+                        //         }
+                        //     });
+                        // }
                     }
                 }
             });
