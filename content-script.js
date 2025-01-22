@@ -51,6 +51,8 @@ chrome.runtime.onMessage.addListener(function (message, sender, sendResponse) {
                 let cartPrice = 0;
                 let arr = []
                 for (let sale of message.arr) {
+                    const message = `${formatterGameId(sale.appid)} ${getFormattedCurrentTime()} ${sale.marketName}, Price: ${(sale.salePrice / 100).toFixed(2)} ${sale.currency} ${sale.pattern == null ? '' : ', Pattern: ' + sale.pattern} ${sale.wear == null ? '' : ', Wear: ' + sale.wear}`;
+                    tobeLogedData.push(message)
                     let formattedPrice = sale.salePrice / 100
                     if (buyOrder != null && buyOrder[sale.marketHashName]) {
                         let leastBuyerPrice = buyOrder[sale.marketHashName];
@@ -95,26 +97,28 @@ chrome.runtime.onMessage.addListener(function (message, sender, sendResponse) {
                     }
                 }
 
+                Logger.log()
                 if (arr.length > 0) {
                     Promise.all(arr).then(responseArr => {
                         // 刷新页面,自动结账
                         showAutoDisappearPopup(responseArr.length + '件成功添加至购物车!', 10 * 1000);
                         if (cartPrice >= 1600) {
                             window.location.href = "https://skinport.com/zh/cart"
-                            Logger.log()
                         }
                     })
                 } else {
                     showAutoDisappearPopup('监听到 ' + message.arr.length + " 件物品上架", 10 * 1000);
                 }
 
+
                 break;
             case "redirectSkinport":
-                console.log('定期检查,跳转至market页面.....')
+                tobeLogedData.push(`[${getFormattedCurrentTime()}]: ` + "定期检查,未打开market页面,跳转至market页面")
                 window.location.href = "https://skinport.com/zh/market";
                 break;
             case "info":
                 console.log(message.data)
+                tobeLogedData.push(`[${getFormattedCurrentTime()}]: ` + message.data)
                 break;
             case "updateProfitRate":
                 profitRateData = Number(message.value) || 1
@@ -142,8 +146,7 @@ chrome.runtime.onMessage.addListener(function (message, sender, sendResponse) {
 });
 
 function addItemToCart(sale) {
-    const message = `${formatterGameId(sale.appid)} ${getFormattedCurrentTime()} ${sale.marketName}, Price: ${(sale.salePrice / 100).toFixed(2)} ${sale.currency} ${sale.pattern == null ? '' : ', Pattern: ' + sale.pattern} ${sale.wear == null ? '' : ', Wear: ' + sale.wear}`;
-    tobeLogedData.push(message)
+    tobeLogedData.push(`[${getFormattedCurrentTime()}]: ` + "添加到购物车 " + sale.marketName)
     const params = new URLSearchParams();
     params.append("sales[0][id]", sale.saleId);
     params.append("sales[0][price]", sale.salePrice);
@@ -263,7 +266,7 @@ function addObserver() {
 
                                 let node_iframe = $(node).find("span[data-cse='encryptedSecurityCode'] iframe.js-iframe");
                                 // let node_cardPayButton = $(node).find('span.adyen-checkout__button__text:contains("支付")')
-                                let node_cardPayButton = $(node).find('span.adyen-checkout__button__text').filter(function() {
+                                let node_cardPayButton = $(node).find('span.adyen-checkout__button__text').filter(function () {
                                     // 通过包含关键字判断按钮文本
                                     return $(this).text().includes('支付') || $(this).text().includes('确认预先授权');
                                 });
@@ -325,7 +328,7 @@ function addObserver() {
     }
 }
 
-function checkCanSubmit(){
+function checkCanSubmit() {
     let timeoutTriggered = false
     if (cfturnstile && !paymentSubmit) {
         // 支付宝
@@ -509,6 +512,7 @@ const Logger = {
                 await chrome.storage.local.set({logs: logs});
 
                 console.log("Log saved:", message);
+                tobeLogedData = []
             }
         } catch (error) {
             console.error("Error saving log:", error);
