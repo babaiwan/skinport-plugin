@@ -14,25 +14,26 @@ async function connectWebSocket() {
     // 获取货币单位
     chrome.storage.local.get('currency', (result) => {
         let currency = result.currency;
-        console.log('货币单位:'+ currency);
-        if (currency == null || currency == undefined){
+        console.log('货币单位:' + currency);
+        if (currency == null || currency == undefined) {
             return
         }
 
         socket = new WebSocket('wss://skinport.com/socket.io/?EIO=4&transport=websocket');
+        sendMessageToContentScript({data: 'WebSocket 尝试重连', action: 'info'});
         socket.onopen = () => {
             console.log('WebSocket 已连接');
             chrome.storage.local.set({connectedWebSocket: true});
             chrome.runtime.sendMessage({action: 'connectWebSocket', value: true}, function (response) {
             });
-            sendMessageToContentScript({data: 'WebSocket connected', action: 'info'});
+            sendMessageToContentScript({data: 'WebSocket 已连接', action: 'info'});
         };
         socket.onclose = () => {
             console.log('WebSocket 已关闭');
             chrome.storage.local.set({connectedWebSocket: false});
             chrome.runtime.sendMessage({action: 'connectWebSocket', value: true}, function (response) {
             });
-            sendMessageToContentScript({data: 'WebSocket closed', action: 'info'});
+            sendMessageToContentScript({data: 'WebSocket 关闭', action: 'info'});
         };
         socket.onerror = (error) => {
             console.log('WebSocket 错误: ', error);
@@ -40,7 +41,7 @@ async function connectWebSocket() {
             chrome.storage.local.set({connectedWebSocket: false});
             chrome.runtime.sendMessage({action: 'connectWebSocket', value: true}, function (response) {
             });
-            sendMessageToContentScript({data: 'WebSocket error', action: 'info'});
+            sendMessageToContentScript({data: 'WebSocket 异常', action: 'info'});
         };
         socket.onmessage = (event) => {
             const data = event.data;
@@ -170,8 +171,8 @@ function sendMessageToContentScript(message) {
     });
 }
 
-function formatterGameId(gameId){
-    switch (gameId){
+function formatterGameId(gameId) {
+    switch (gameId) {
         case 252490:
             return '[Rust] '
         case 570:
@@ -225,7 +226,7 @@ function checkActiveTabAndSocket() {
     // 校验激活状态
     chrome.storage.local.get('activationCode', (result) => {
         let activationCode = result.activationCode || '';
-        if (activationCode){
+        if (activationCode) {
             const params = new URLSearchParams({
                 authCode: activationCode,
                 loginId: chrome.runtime.id
@@ -260,12 +261,12 @@ function checkActiveTabAndSocket() {
     })
 }
 
-function checkSkinportOpen(){
+function checkSkinportOpen() {
     console.log('check send email')
     // 校验是否打开着skinport/cart页面
     chrome.tabs.query({}, function (tabs) {
         let haveSkinport = false
-        for (let tab of tabs){
+        for (let tab of tabs) {
             if (tab.url.includes("skinport.com")) {
                 haveSkinport = true
                 // 校验是否有待付款订单
@@ -282,7 +283,7 @@ chrome.windows.onRemoved.addListener(() => {
     chrome.windows.getAll({}, (windows) => {
         if (windows.length === 0) {
             // 所有窗口都关闭了，可以在这里清理 WebSocket
-            chrome.storage.local.set({ connectedWebSocket: false });
+            chrome.storage.local.set({connectedWebSocket: false});
             console.log("All Chrome windows closed. Disconnecting WebSocket...");
             // 如果你有全局 WebSocket 实例，可以直接关闭
             if (socket && socket.readyState === WebSocket.OPEN) {
@@ -297,7 +298,7 @@ chrome.windows.onRemoved.addListener(() => {
 chrome.alarms.onAlarm.addListener((alarm) => {
     if (alarm.name === 'webSocketStatusCheck') {
         checkActiveTabAndSocket();
-    }else if (alarm.name === 'checkSkinportOpen'){
+    } else if (alarm.name === 'checkSkinportOpen') {
         checkSkinportOpen()
     }
 });
@@ -311,7 +312,7 @@ chrome.runtime.onInstalled.addListener(() => {
     });
 
     // 校验是否打开着skinport页面
-    chrome.alarms.create("checkSkinportOpen",{
+    chrome.alarms.create("checkSkinportOpen", {
         periodInMinutes: 5,
     })
 });
@@ -323,20 +324,20 @@ chrome.runtime.onInstalled.addListener(() => {
 
 // background.js
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
-    switch (message.type){
+    switch (message.type) {
         case 'fillCvv':
             console.log('Received fillCvv request')
             chrome.scripting.executeScript({
-                target: {tabId: sender.tab.id,allFrames:true},
+                target: {tabId: sender.tab.id, allFrames: true},
                 func: fillCvvField,
                 args: ["000"] // pass "000" as CVV
             }, (injectionResult) => {
                 // 执行完脚本后，将结果通过 sendResponse 返回给 content.js
                 console.log(injectionResult)
                 if (injectionResult && injectionResult[0]?.result) {
-                    sendResponse({ success: true, message: 'CVV filled successfully' });
+                    sendResponse({success: true, message: 'CVV filled successfully'});
                 } else {
-                    sendResponse({ success: false, message: 'Failed to fill CVV' });
+                    sendResponse({success: false, message: 'Failed to fill CVV'});
                 }
             });
             return true;  // 表示我们需要异步响应)
@@ -390,8 +391,8 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
 // }
 
 function fillCvvField(cvvValue) {
-    return new Promise((resolve,reject) => {
-        if (document.getElementById('shiftTabField')){
+    return new Promise((resolve, reject) => {
+        if (document.getElementById('shiftTabField')) {
             // 把监听事件传入all iframe 创建 MutationObserver 来监听 DOM 变化
             const observer = new MutationObserver((mutationsList) => {
                 for (const mutation of mutationsList) {
@@ -401,9 +402,9 @@ function fillCvvField(cvvValue) {
                         if (cvvInput) {
                             observer.disconnect(); // 停止监听
 
-                            cvvInput.focus({focusVisible:true})
-                            document.execCommand('selectAll',false,null);
-                            document.execCommand('insertText',false,cvvValue)
+                            cvvInput.focus({focusVisible: true})
+                            document.execCommand('selectAll', false, null);
+                            document.execCommand('insertText', false, cvvValue)
 
                             resolve(true)
                         }
@@ -412,8 +413,8 @@ function fillCvvField(cvvValue) {
             });
 
             // 配置 MutationObserver，监听子元素变化
-            observer.observe(document.body, { childList: true, subtree: true });
-        }else{
+            observer.observe(document.body, {childList: true, subtree: true});
+        } else {
             reject(false)
         }
     })
