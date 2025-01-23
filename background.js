@@ -232,7 +232,7 @@ function getStorageData(keys) {
 // background.js
 function checkActiveTabAndSocket() {
     console.log('check websocket status')
-    sendMessageToContentScript({data: `[${getFormattedCurrentTime()}]: 定时校验WebSokcet连接状态`, action: 'info'});
+    sendMessageToContentScript({data: `Websocket 定时校验`, action: 'info'});
     Promise.all([
         getStorageData('activationCode'),
         getStorageData('connectedWebSocket')
@@ -251,7 +251,7 @@ function checkActiveTabAndSocket() {
             }).then(json => {
                 if (json.flag == 'T') {
                     // 校验websocket状态
-                    sendMessageToContentScript({data: `[${getFormattedCurrentTime()}]: 授权码有效`, action: 'info'});
+                    sendMessageToContentScript({data: `当前授权码有效`, action: 'info'});
                     if (socket == null || socket.readyState !== WebSocket.OPEN || connectedWebSocket == false) {
                         connectWebSocket(); // 调用你的 WebSocket 连接函数
                     }
