@@ -51,8 +51,8 @@ chrome.runtime.onMessage.addListener(function (message, sender, sendResponse) {
                 let cartPrice = 0;
                 let arr = []
                 for (let sale of message.arr) {
-                    const message = `${formatterGameId(sale.appid)} ${getFormattedCurrentTime()} ${sale.marketName}, Price: ${(sale.salePrice / 100).toFixed(2)} ${sale.currency} ${sale.pattern == null ? '' : ', Pattern: ' + sale.pattern} ${sale.wear == null ? '' : ', Wear: ' + sale.wear}`;
-                    tobeLogedData.push(message)
+                    const message = `[${getFormattedCurrentTime()}]: ${formatterGameId(sale.appid)} ${sale.marketName}, Price: ${(sale.salePrice / 100).toFixed(2)} ${sale.currency} ${sale.pattern == null ? '' : ', Pattern: ' + sale.pattern} ${sale.wear == null ? '' : ', Wear: ' + sale.wear}`;
+                    Logger.addLog(message);
                     let formattedPrice = sale.salePrice / 100
                     if (buyOrder != null && buyOrder[sale.marketHashName]) {
                         let leastBuyerPrice = buyOrder[sale.marketHashName];
@@ -97,7 +97,6 @@ chrome.runtime.onMessage.addListener(function (message, sender, sendResponse) {
                     }
                 }
 
-                Logger.log()
                 if (arr.length > 0) {
                     Promise.all(arr).then(responseArr => {
                         // 刷新页面,自动结账
@@ -113,12 +112,11 @@ chrome.runtime.onMessage.addListener(function (message, sender, sendResponse) {
 
                 break;
             case "redirectSkinport":
-                tobeLogedData.push(`[${getFormattedCurrentTime()}]: ` + "定期检查,未打开market页面,跳转至market页面")
+                Logger.addLog(`[${getFormattedCurrentTime()}]: ` + "定期检查,未打开market页面,跳转至market页面")
                 window.location.href = "https://skinport.com/zh/market";
                 break;
             case "info":
-                console.log(message.data)
-                tobeLogedData.push(`[${getFormattedCurrentTime()}]: ` + message.data)
+                Logger.addLog(`[${getFormattedCurrentTime()}]: ` + message.data)
                 break;
             case "updateProfitRate":
                 profitRateData = Number(message.value) || 1
@@ -146,7 +144,7 @@ chrome.runtime.onMessage.addListener(function (message, sender, sendResponse) {
 });
 
 function addItemToCart(sale) {
-    tobeLogedData.push(`[${getFormattedCurrentTime()}]: ` + "添加到购物车 " + sale.marketName)
+    Logger.addLog(`[${getFormattedCurrentTime()}]: ` + "添加到购物车 " + sale.marketName)
     const params = new URLSearchParams();
     params.append("sales[0][id]", sale.saleId);
     params.append("sales[0][price]", sale.salePrice);
@@ -293,10 +291,10 @@ function addObserver() {
                                     iframe.addEventListener('load', fillCvvCode);
                                 }
                                 // 结账按钮添加重置事件
-                                if (node_checkOutButton.length > 0){
-                                    node_checkOutButton[0].onclick = function (){
+                                if (node_checkOutButton.length > 0) {
+                                    node_checkOutButton[0].onclick = function () {
                                         console.log('close check out,reset status')
-                                        if (iframe){
+                                        if (iframe) {
                                             iframe.removeEventListener('load', fillCvvCode)
                                         }
                                         fillCvvInput = false
@@ -307,22 +305,6 @@ function addObserver() {
                                 checkCanSubmit()
                             })
                         }
-
-                        // if (mutation.removedNodes.length > 0) {
-                        //     mutation.removedNodes.forEach((removedNode) => {
-                        //         if (
-                        //             removedNode.nodeType === Node.ELEMENT_NODE &&
-                        //             removedNode.classList.contains('CommonLayout-checkout')
-                        //         ) {
-                        //             console.log('移除Check Out,进行重置');
-                        //             // 在这里触发你需要的事件
-                        //             iframe.removeEventListener('load', fillCvvCode)
-                        //             fillCvvInput = false
-                        //             paymentSubmit = false
-                        //             cfturnstile = null
-                        //         }
-                        //     });
-                        // }
                     }
                 }
             });
@@ -510,28 +492,64 @@ $(document).ready(function () {
 });
 
 const Logger = {
-    // 异步写入日志
-    async log() {
-        try {
-            if (tobeLogedData.length != 0) {
-                // 获取现有日志
-                const existingLogs = await this.getLogs();
+    // 日志队列
+    tobeLoggedData: [],
+    writingQueue: [], // 当前正在写入的日志
+    isWriting: false, // 写入锁
 
-                // 添加新日志
-                let logs = existingLogs.concat(tobeLogedData);
+    // 添加日志
+    addLog(message) {
+        this.tobeLoggedData.push(message);
 
-                // 写入到 chrome.storage.local
-                await chrome.storage.local.set({logs: logs});
-
-                // console.log("Log saved:", logs);
-                tobeLogedData = []
-            }
-        } catch (error) {
-            console.error("Error saving log:", error);
+        // 如果没有正在写入，触发写入操作
+        if (!this.isWriting) {
+            this.flushLogs();
         }
     },
 
-    // 异步读取所有日志
+    // 写入日志
+    async flushLogs() {
+        // 如果正在写入，直接返回，等待当前写入完成
+        if (this.isWriting) return;
+
+        this.isWriting = true;
+
+        try {
+            // 将待写入队列转移到 writingQueue，并清空 tobeLoggedData
+            this.writingQueue = this.tobeLoggedData;
+            this.tobeLoggedData = [];
+
+            if (this.writingQueue.length === 0) {
+                this.isWriting = false;
+                return;
+            }
+
+            // 获取现有日志
+            const existingLogs = await this.getLogs();
+
+            // 合并新日志
+            const newLogs = existingLogs.concat(this.writingQueue);
+
+            // 写入到 chrome.storage.local
+            await chrome.storage.local.set({logs: newLogs});
+
+            console.log("Logs saved:", newLogs.length);
+
+            // 清空写入队列
+            this.writingQueue = [];
+        } catch (error) {
+            console.error("Error saving logs:", error);
+        } finally {
+            this.isWriting = false;
+
+            // 检查是否有新日志追加到 tobeLoggedData，递归触发写入
+            if (this.tobeLoggedData.length > 0) {
+                this.flushLogs();
+            }
+        }
+    },
+
+    // 异步获取所有日志
     async getLogs() {
         return new Promise((resolve, reject) => {
             chrome.storage.local.get({logs: []}, (data) => {
@@ -556,3 +574,4 @@ const Logger = {
         });
     },
 };
+
