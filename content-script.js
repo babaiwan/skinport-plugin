@@ -22,8 +22,8 @@ var cfturnstile;
 var iframe;
 var cardPayButton;
 var paymentMethod = 0;  // 0 支付宝  1 Visa
-var hasSubmit = false;   // 勾选checkBox
-var paymentSubmit = false;  // 提交支付
+var clickCheckBox = false;   // 勾选checkBox
+var addCloseCheckOutObserver = false
 
 function getStorageData(keys) {
     return new Promise((resolve, reject) => {
@@ -230,7 +230,7 @@ function addObserver() {
                 return
             }
 
-            // 创建一个观察器实例并传入回调函数
+            // 打开购物车监听器
             observer = new MutationObserver(function (mutationsList, observer) {
                 for (var mutation of mutationsList) {
                     if (mutation.type === 'childList') {
@@ -241,15 +241,19 @@ function addObserver() {
                             let amountString = $('.SummaryItem--large .SummaryItem-value').text();
                             const match = amountString.match(/[\d.,]+/);
                             var amount = match ? parseFloat(match[0].replace(/,/g, '')) : 0
-                            if (amount >= 16 && (repeatCheck || !hasSubmit)) {
+                            if (amount >= 16 && !clickCheckBox) {
                                 // 1.点击checkbox
-                                $('input:checkbox').trigger("click");
+                                console.log(checkbox[0])
+                                console.log(checkbox[0].checked)
+                                if (!checkbox[0].checked){
+                                    checkbox.trigger("click");
+                                    console.log('点击checkBox')
+                                }
 
                                 // 2.点击提交表单 等待加载信息 最后支付
                                 $('button:submit').trigger("click");
 
-                                // 3.初始化一些按钮属性
-                                hasSubmit = true
+                                clickCheckBox = true
                             }
                         }
 
@@ -260,13 +264,12 @@ function addObserver() {
                                 let node_alipaySpan = $(node).find('span.adyen-checkout__payment-method__name:contains("AliPay")');
                                 let node_paymentButton = $(node).find('span.adyen-checkout__button__text:contains("继续至 AliPay")');
                                 let node_cfturnstile = $(node).find('#cf-turnstile');
-
                                 let node_iframe = $(node).find("span[data-cse='encryptedSecurityCode'] iframe.js-iframe");
                                 let node_cardPayButton = $(node).find('span.adyen-checkout__button__text').filter(function () {
                                     // 通过包含关键字判断按钮文本
                                     return $(this).text().includes('支付') || $(this).text().includes('确认预先授权');
                                 });
-                                let node_checkOutButton = $(node).find('div.Checkout-close');
+                                let node_CommonLayout = document.querySelector('div.CommonLayout')
 
                                 if (node_alipaySpan.length > 0) {
                                     alipaySpan = node_alipaySpan
@@ -289,17 +292,29 @@ function addObserver() {
                                     console.log('找到 node_iframe 元素:', node_cfturnstile);
                                     iframe.addEventListener('load', fillCvvCode);
                                 }
-                                // 结账按钮添加重置事件
-                                if (node_checkOutButton.length > 0) {
-                                    node_checkOutButton[0].onclick = function () {
-                                        console.log('close check out,reset status')
-                                        if (iframe) {
-                                            iframe.removeEventListener('load', fillCvvCode)
-                                        }
-                                        fillCvvInput = false
-                                        paymentSubmit = false
-                                        cfturnstile = null
-                                    }
+                                // 关闭购物车监听器
+                                if (node_CommonLayout && !addCloseCheckOutObserver){
+                                    console.log('找到 checkOut 元素:', node_cfturnstile);
+                                    addCloseCheckOutObserver = true
+                                    const closeCheckOutObserver = new MutationObserver(mutations => {
+                                        mutations.forEach(mutation => {
+                                            if (mutation.type === 'childList') {
+                                                mutation.removedNodes.forEach(removedNode => {
+                                                    if (removedNode.className === 'Checkout') {
+                                                        console.log('移除checkOut，重置状态！');
+                                                        // 在这里执行你的代码
+                                                        clickCheckBox = !repeatCheck
+                                                        fillCvvInput = false
+                                                        cfturnstile = null
+                                                        if (iframe) {
+                                                            iframe.removeEventListener('load', fillCvvCode)
+                                                        }
+                                                    }
+                                                });
+                                            }
+                                        });
+                                    });
+                                    closeCheckOutObserver.observe(node_CommonLayout, { childList: true, subtree: true });
                                 }
                                 checkCanSubmit()
                             })
@@ -307,13 +322,10 @@ function addObserver() {
                     }
                 }
             });
-
-            // 以上述配置开始观察目标节点
             observer.observe(document.body, {
                 childList: true,
                 subtree: true
             });
-
         })
 
     } catch (e) {
@@ -323,25 +335,26 @@ function addObserver() {
 
 function checkCanSubmit() {
     let timeoutTriggered = false
-    if (cfturnstile && !paymentSubmit) {
+    if (cfturnstile) {
         // 支付宝
         if (alipaySpan && paymentMethod === 0) {
             alipaySpan.trigger("click")
-            if (paymentButton && (ignoreChallenge || passedCloudflare)) {
-                paymentSubmit = true
+            if (ignoreChallenge || passedCloudflare) {
                 if (ignoreChallenge) {
                     if (!timeoutTriggered) {
                         timeoutTriggered = true; // 标记为已触发
                         setTimeout(() => {
-                            console.log(paymentButton)
-                            console.log('点击Button提交')
-                            paymentButton.trigger("click");
-                            paymentButton = null
-                            timeoutTriggered = false
+                            if (paymentButton){
+                                console.log(paymentButton)
+                                console.log('点击Button提交')
+                                paymentButton.trigger("click");
+                                paymentButton = null
+                                timeoutTriggered = false
+                            }
                         }, buydelayTime)
                     }
                 } else {
-                    if (passedCloudflare) {
+                    if (passedCloudflare && paymentButton) {
                         console.log(paymentButton)
                         console.log('点击Button提交')
                         paymentButton.trigger("click");
@@ -353,7 +366,6 @@ function checkCanSubmit() {
         // 信用卡
         if (fillCvvInput && cardPayButton && paymentMethod === 1 && (ignoreChallenge || passedCloudflare)) {
             console.log('提交信用卡支付')
-            paymentSubmit = true
             cardPayButton.trigger("click");
         }
     }
