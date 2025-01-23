@@ -223,15 +223,16 @@ function decodeBase64ToBlob(base64) {
 // background.js
 function checkActiveTabAndSocket() {
     console.log('check websocket status')
-    // 校验激活状态
-    chrome.storage.local.get('activationCode', (result) => {
-        let activationCode = result.activationCode || '';
+    Logger.addLog(`[${getFormattedCurrentTime()}]: 定时校验WebSokcet连接状态`)
+    Promise.all([
+        getStorageData('activationCode'),
+        getStorageData('connectedWebSocket')
+    ]).then(([activationCode, connectedWebSocket]) => {
         if (activationCode) {
             const params = new URLSearchParams({
                 authCode: activationCode,
                 loginId: chrome.runtime.id
             }).toString();
-
             const apiUrl = 'https://www.hangknife.com/api/base/verifyAuthCode';
             fetch(`${apiUrl}?${params}`).then(response => {
                 if (!response.ok) {
@@ -241,22 +242,27 @@ function checkActiveTabAndSocket() {
             }).then(json => {
                 if (json.flag == 'T') {
                     // 校验websocket状态
-                    chrome.storage.local.get('connectedWebSocket', (result) => {
-                        console.log('check webSocket status')
-                        let connectedWebSocket = result.connectedWebSocket;
-                        if (socket == null || socket.readyState !== WebSocket.OPEN || connectedWebSocket == false) {
-                            connectWebSocket(); // 调用你的 WebSocket 连接函数
-                        }
-
-                    });
-
+                    Logger.addLog(`[${getFormattedCurrentTime()}]: 授权码有效,校验WebSokcet连接状态`)
+                    if (socket == null || socket.readyState !== WebSocket.OPEN || connectedWebSocket == false) {
+                        connectWebSocket(); // 调用你的 WebSocket 连接函数
+                    }
                     chrome.storage.local.set({isActivated: true})
                 } else {
+                    Logger.addLog(`[${getFormattedCurrentTime()}]: 授权码无效,校验WebSokcet连接状态失败`)
                     overlay.style.display = 'flex';
                     content.style.display = 'none';
                     chrome.storage.local.set({isActivated: false})
                 }
+            }).catch(e => {
+                Logger.addLog(`[${getFormattedCurrentTime()}]: 校验失败`)
+                overlay.style.display = 'flex';
+                content.style.display = 'none';
+                chrome.storage.local.set({isActivated: false})
             })
+        } else {
+            overlay.style.display = 'flex';
+            content.style.display = 'none';
+            chrome.storage.local.set({isActivated: false})
         }
     })
 }
@@ -316,11 +322,6 @@ chrome.runtime.onInstalled.addListener(() => {
         periodInMinutes: 5,
     })
 });
-
-// chrome.runtime.onStartup.addListener(() => {
-//     console.log('浏览器启动，尝试连接到 WebSocket');
-//     checkActiveTabAndSocket();
-// });
 
 // background.js
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {

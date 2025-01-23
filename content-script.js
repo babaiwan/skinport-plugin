@@ -21,7 +21,6 @@ var paymentButton;
 var cfturnstile;
 var iframe;
 var cardPayButton;
-var tobeLogedData = [];
 var paymentMethod = 0;  // 0 支付宝  1 Visa
 var hasSubmit = false;   // 勾选checkBox
 var paymentSubmit = false;  // 提交支付
