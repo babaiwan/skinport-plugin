@@ -217,6 +217,18 @@ function decodeBase64ToBlob(base64) {
     return new Blob([byteArray]); // 创建 Blob 对象
 }
 
+function getStorageData(keys) {
+    return new Promise((resolve, reject) => {
+        chrome.storage.local.get(keys, (result) => {
+            if (chrome.runtime.lastError) {
+                reject(chrome.runtime.lastError);
+            } else {
+                resolve(result[keys]);
+            }
+        });
+    });
+}
+
 // background.js
 function checkActiveTabAndSocket() {
     console.log('check websocket status')
