@@ -4,8 +4,6 @@ console.log('background.js loaded')
 
 // 连接 WebSocket 的函数
 async function connectWebSocket() {
-    console.log('尝试连接到 WebSocket');
-
     if (socket && (socket.readyState === WebSocket.OPEN || socket.readyState === WebSocket.CONNECTING)) {
         console.log('WebSocket 已经连接或正在连接中');
         return; // 防止重复连接
@@ -14,13 +12,12 @@ async function connectWebSocket() {
     // 获取货币单位
     chrome.storage.local.get('currency', (result) => {
         let currency = result.currency;
-        console.log('货币单位:' + currency);
         if (currency == null || currency == undefined) {
             return
         }
 
         socket = new WebSocket('wss://skinport.com/socket.io/?EIO=4&transport=websocket');
-        sendMessageToContentScript({data: 'WebSocket 尝试重连', action: 'info'});
+        sendMessageToContentScript({data: `WebSocket 尝试重连 货币单位:${currency}`, action: 'info'});
         socket.onopen = () => {
             console.log('WebSocket 已连接');
             chrome.storage.local.set({connectedWebSocket: true});
@@ -223,7 +220,7 @@ function decodeBase64ToBlob(base64) {
 // background.js
 function checkActiveTabAndSocket() {
     console.log('check websocket status')
-    Logger.addLog(`[${getFormattedCurrentTime()}]: 定时校验WebSokcet连接状态`)
+    sendMessageToContentScript({data: `[${getFormattedCurrentTime()}]: 定时校验WebSokcet连接状态`, action: 'info'});
     Promise.all([
         getStorageData('activationCode'),
         getStorageData('connectedWebSocket')
@@ -242,24 +239,25 @@ function checkActiveTabAndSocket() {
             }).then(json => {
                 if (json.flag == 'T') {
                     // 校验websocket状态
-                    Logger.addLog(`[${getFormattedCurrentTime()}]: 授权码有效,校验WebSokcet连接状态`)
+                    sendMessageToContentScript({data: `[${getFormattedCurrentTime()}]: 授权码有效`, action: 'info'});
                     if (socket == null || socket.readyState !== WebSocket.OPEN || connectedWebSocket == false) {
                         connectWebSocket(); // 调用你的 WebSocket 连接函数
                     }
                     chrome.storage.local.set({isActivated: true})
                 } else {
-                    Logger.addLog(`[${getFormattedCurrentTime()}]: 授权码无效,校验WebSokcet连接状态失败`)
+                    sendMessageToContentScript({data: `[${getFormattedCurrentTime()}]: 授权码无效`, action: 'info'});
                     overlay.style.display = 'flex';
                     content.style.display = 'none';
                     chrome.storage.local.set({isActivated: false})
                 }
             }).catch(e => {
-                Logger.addLog(`[${getFormattedCurrentTime()}]: 校验失败`)
+                sendMessageToContentScript({data: `[${getFormattedCurrentTime()}]: 校验失败`, action: 'info'});
                 overlay.style.display = 'flex';
                 content.style.display = 'none';
                 chrome.storage.local.set({isActivated: false})
             })
         } else {
+            sendMessageToContentScript({data: `[${getFormattedCurrentTime()}]: 授权码无效`, action: 'info'});
             overlay.style.display = 'flex';
             content.style.display = 'none';
             chrome.storage.local.set({isActivated: false})
