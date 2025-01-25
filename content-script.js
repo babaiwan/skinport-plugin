@@ -502,6 +502,8 @@ $(document).ready(function () {
 
 });
 
+const MAX_LOGS = 50000; // 最大日志数量
+
 const Logger = {
     // 日志队列
     tobeLoggedData: [],
@@ -541,10 +543,13 @@ const Logger = {
             // 合并新日志
             const newLogs = existingLogs.concat(this.writingQueue);
 
-            // 写入到 chrome.storage.local
-            await chrome.storage.local.set({logs: newLogs});
+            // 如果日志超过最大数量，截取最新的 MAX_LOGS 条
+            const trimmedLogs = newLogs.slice(-MAX_LOGS);
 
-            console.log("Logs saved:", newLogs.length);
+            // 写入到 chrome.storage.local
+            await chrome.storage.local.set({ logs: trimmedLogs });
+
+            console.log("Logs saved:", trimmedLogs.length);
 
             // 清空写入队列
             this.writingQueue = [];
@@ -563,7 +568,7 @@ const Logger = {
     // 异步获取所有日志
     async getLogs() {
         return new Promise((resolve, reject) => {
-            chrome.storage.local.get({logs: []}, (data) => {
+            chrome.storage.local.get({ logs: [] }, (data) => {
                 if (chrome.runtime.lastError) {
                     return reject(chrome.runtime.lastError);
                 }
@@ -575,7 +580,7 @@ const Logger = {
     // 清空日志
     async clearLogs() {
         return new Promise((resolve, reject) => {
-            chrome.storage.local.set({logs: []}, () => {
+            chrome.storage.local.set({ logs: [] }, () => {
                 if (chrome.runtime.lastError) {
                     return reject(chrome.runtime.lastError);
                 }
@@ -585,4 +590,5 @@ const Logger = {
         });
     },
 };
+
 
