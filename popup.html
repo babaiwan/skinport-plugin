@@ -178,9 +178,13 @@
             </label>
             <label style="display: flex; align-items: center; gap: 4px;" class="radio">
                 <input style="margin: 0" type="radio" name="paymentMethod" value="Visa" id="visaOption">
-                Visa
+                VISA
             </label>
         </div>
+        <div style="margin-left: 12px">
+            VISA安全码
+        </div>
+        <input style="width: 40px;flex: 0" type="text" id="VisaInput" placeholder="默认Visa安全码">
     </div>
 
     <div style="display: flex; align-items: center; margin-top: 12px; margin-bottom: 12px">
@@ -223,7 +227,7 @@
             <button id="searchButton">搜索</button>
             <button style="margin-left: 8px" id="exportOrderData">导出Excel</button>
             <button style="margin-left: 8px" id="importOrderData">导入Excel</button>
-            <button style="margin-left: 8px" id="exportLogs">导出日志</button>
+            <button style="margin-left: 8px" id="exportLogs">下单日志</button>
         </div>
         <table id="settingsTable">
             <thead>

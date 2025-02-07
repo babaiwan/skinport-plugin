@@ -24,6 +24,7 @@ var cardPayButton;
 var paymentMethod = 0;  // 0 支付宝  1 Visa
 var clickCheckBox = false;   // 勾选checkBox
 var addCloseCheckOutObserver = false
+var visaInput = "000"
 
 function getStorageData(keys) {
     return new Promise((resolve, reject) => {
@@ -50,8 +51,8 @@ chrome.runtime.onMessage.addListener(function (message, sender, sendResponse) {
                 let cartPrice = 0;
                 let arr = []
                 for (let sale of message.arr) {
-                    const message = `[${getFormattedCurrentTime()}]: ${formatterGameId(sale.appid)} ${sale.marketName}, Price: ${(sale.salePrice / 100).toFixed(2)} ${sale.currency} ${sale.pattern == null ? '' : ', Pattern: ' + sale.pattern} ${sale.wear == null ? '' : ', Wear: ' + sale.wear}`;
-                    Logger.addLog(message);
+                    // const message = `[${getFormattedCurrentTime()}]: ${formatterGameId(sale.appid)} ${sale.marketName}, Price: ${(sale.salePrice / 100).toFixed(2)} ${sale.currency} ${sale.pattern == null ? '' : ', Pattern: ' + sale.pattern} ${sale.wear == null ? '' : ', Wear: ' + sale.wear}`;
+                    // Logger.addLog(message);
                     let formattedPrice = sale.salePrice / 100
                     if (buyOrder != null && buyOrder[sale.marketHashName]) {
                         let leastBuyerPrice = buyOrder[sale.marketHashName];
@@ -111,11 +112,11 @@ chrome.runtime.onMessage.addListener(function (message, sender, sendResponse) {
 
                 break;
             case "redirectSkinport":
-                Logger.addLog(`[${getFormattedCurrentTime()}]: ` + "定期检查,未打开market页面,跳转至market页面")
+                // Logger.addLog(`[${getFormattedCurrentTime()}]: ` + "定期检查,未打开market页面,跳转至market页面")
                 window.location.href = "https://skinport.com/zh/market";
                 break;
             case "info":
-                Logger.addLog(`[${getFormattedCurrentTime()}]: ` + message.data)
+                // Logger.addLog(`[${getFormattedCurrentTime()}]: ` + message.data)
                 break;
             case "updateProfitRate":
                 profitRateData = Number(message.value) || 1
@@ -180,19 +181,6 @@ function getFormattedCurrentTime() {
     return formattedTime;
 }
 
-function formatterGameId(gameId) {
-    switch (gameId) {
-        case 252490:
-            return '[Rust] '
-        case 570:
-            return '[Dota2] '
-        case 730:
-            return '[CSGO2] '
-        default:
-            return '[未知] '
-    }
-}
-
 function addObserver() {
     console.log('添加监听函数')
     window.addEventListener('message', function (event) {
@@ -218,13 +206,15 @@ function addObserver() {
             getStorageData('ignoreChallenge'),
             getStorageData('repeatCheck'),
             getStorageData('delayTime'),
-            getStorageData('paymentMethod')
-        ]).then(([enableFeature, ignoreC, repeat, delayTime, method]) => {
+            getStorageData('paymentMethod'),
+            getStorageData('visaInput')
+        ]).then(([enableFeature, ignoreC, repeat, delayTime, method, storedVisaInput]) => {
             autoBuy = ignoreC || enableFeature
             ignoreChallenge = ignoreC
             repeatCheck = repeat
             buydelayTime = delayTime * 1000 || 0
             paymentMethod = method || 0
+            visaInput = storedVisaInput || '000'
 
             if (autoBuy == undefined || autoBuy == false) {
                 return
@@ -245,7 +235,7 @@ function addObserver() {
                                 // 1.点击checkbox
                                 console.log(checkbox[0])
                                 console.log(checkbox[0].checked)
-                                if (!checkbox[0].checked){
+                                if (!checkbox[0].checked) {
                                     checkbox.trigger("click");
                                     console.log('点击checkBox')
                                 }
@@ -293,7 +283,7 @@ function addObserver() {
                                     iframe.addEventListener('load', fillCvvCode);
                                 }
                                 // 关闭购物车监听器
-                                if (node_CommonLayout && !addCloseCheckOutObserver){
+                                if (node_CommonLayout && !addCloseCheckOutObserver) {
                                     console.log('找到 checkOut 元素:', node_cfturnstile);
                                     addCloseCheckOutObserver = true
                                     const closeCheckOutObserver = new MutationObserver(mutations => {
@@ -314,7 +304,7 @@ function addObserver() {
                                             }
                                         });
                                     });
-                                    closeCheckOutObserver.observe(node_CommonLayout, { childList: true, subtree: true });
+                                    closeCheckOutObserver.observe(node_CommonLayout, {childList: true, subtree: true});
                                 }
                                 checkCanSubmit()
                             })
@@ -344,7 +334,7 @@ function checkCanSubmit() {
                     if (!timeoutTriggered) {
                         timeoutTriggered = true; // 标记为已触发
                         setTimeout(() => {
-                            if (paymentButton){
+                            if (paymentButton) {
                                 console.log(paymentButton)
                                 console.log('点击Button提交')
                                 paymentButton.trigger("click");
@@ -374,7 +364,7 @@ function checkCanSubmit() {
 // 信用卡支付
 function fillCvvCode() {
     if (paymentMethod == 1) {
-        chrome.runtime.sendMessage({type: 'fillCvv'}).then(_ => {
+        chrome.runtime.sendMessage({type: 'fillCvv', value: visaInput}).then(_ => {
             fillCvvInput = true
         })
     }
@@ -425,11 +415,13 @@ function updateBuyConfig() {
         getStorageData('ignoreChallenge'),
         getStorageData('enableFeature'),
         getStorageData('delayTime'),
-        getStorageData('paymentMethod')
-    ]).then(([ignoreChallenge, enableFeature, delayTime, payMethod]) => {
+        getStorageData('paymentMethod'),
+        getStorageData('visaInput')
+    ]).then(([ignoreChallenge, enableFeature, delayTime, payMethod, storedVisaInput]) => {
         autoBuy = ignoreChallenge || enableFeature
         buydelayTime = delayTime * 1000 || 0
         paymentMethod = payMethod || 0
+        visaInput = storedVisaInput || '000'
     })
 }
 

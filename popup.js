@@ -153,10 +153,16 @@ document.addEventListener('DOMContentLoaded', () => {
         // 默认选择支付宝（当 paymentMethod 为 0 或 undefined 时）
         if (paymentMethod === 0 || paymentMethod === undefined) {
             document.getElementById('alipayOption').checked = true;
+            document.getElementById('VisaInput').disabled = true
         } else {
             document.getElementById('visaOption').checked = true;
+            document.getElementById('VisaInput').disabled = false
         }
     })
+
+    chrome.storage.local.get('visaInput', (data) => {
+        document.getElementById('VisaInput').value = data.visaInput || '000'
+    });
 
     document.querySelectorAll('input[name="paymentMethod"]').forEach((radio) => {
         radio.addEventListener('change', (event) => {
@@ -164,6 +170,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
             // 将选中的支付方式存储到 chrome.storage.local
             let value = selectedMethod === '支付宝' ? 0 : 1
+            document.getElementById('VisaInput').disabled = (selectedMethod === '支付宝')
             chrome.storage.local.set({ paymentMethod: value });
 
             chrome.tabs.query({}, function (tabs) {
@@ -258,6 +265,21 @@ document.addEventListener('DOMContentLoaded', () => {
     document.getElementById('emailInput').addEventListener('input', (event) => {
         const email = event.target.value;
         chrome.storage.local.set({email: email});
+    });
+
+    document.getElementById('VisaInput').addEventListener('change', (event) => {
+        const visaInput = event.target.value;
+        chrome.storage.local.set({visaInput: visaInput});
+        chrome.tabs.query({}, function (tabs) {
+            if (tabs.length === 0) {
+                console.log("No tabs found.");
+                return;
+            }
+
+            tabs.forEach((tab) => {
+                chrome.tabs.sendMessage(tab.id, {'action': 'updateBuyConfig'});
+            });
+        });
     });
 
     document.getElementById('profitRate').addEventListener('input', (event) => {

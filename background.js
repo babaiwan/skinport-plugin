@@ -277,21 +277,11 @@ function checkActiveTabAndSocket() {
     })
 }
 
-function checkSkinportOpen() {
-    console.log('check send email')
+function refreshOnTime() {
+    console.log('定时刷新')
     // 校验是否打开着skinport/cart页面
     chrome.tabs.query({}, function (tabs) {
-        let haveSkinport = false
-        for (let tab of tabs) {
-            if (tab.url.includes("skinport.com")) {
-                haveSkinport = true
-                // 校验是否有待付款订单
-                break;
-            }
-        }
-        if (!haveSkinport) {
-            chrome.tabs.sendMessage(tabs[0].id, {action: 'redirectSkinport'});
-        }
+        chrome.tabs.sendMessage(tabs[0].id, {action: 'redirectSkinport'});
     });
 }
 
@@ -314,8 +304,8 @@ chrome.windows.onRemoved.addListener(() => {
 chrome.alarms.onAlarm.addListener((alarm) => {
     if (alarm.name === 'webSocketStatusCheck') {
         checkActiveTabAndSocket();
-    } else if (alarm.name === 'checkSkinportOpen') {
-        checkSkinportOpen()
+    } else if (alarm.name === 'refreshOnTime') {
+        refreshOnTime()
     }
 });
 
@@ -327,8 +317,8 @@ chrome.runtime.onInstalled.addListener(() => {
         periodInMinutes: 10,
     });
 
-    // 校验是否打开着skinport页面
-    chrome.alarms.create("checkSkinportOpen", {
+    // 定时刷新
+    chrome.alarms.create("refreshOnTime", {
         periodInMinutes: 5,
     })
 });
@@ -338,10 +328,11 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     switch (message.type) {
         case 'fillCvv':
             console.log('Received fillCvv request')
+            console.log(message)
             chrome.scripting.executeScript({
                 target: {tabId: sender.tab.id, allFrames: true},
                 func: fillCvvField,
-                args: ["000"] // pass "000" as CVV
+                args: [ message.value ] // pass "000" as CVV  ["000"]
             }, (injectionResult) => {
                 // 执行完脚本后，将结果通过 sendResponse 返回给 content.js
                 console.log(injectionResult)
