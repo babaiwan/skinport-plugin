@@ -51,8 +51,6 @@ chrome.runtime.onMessage.addListener(function (message, sender, sendResponse) {
                 let cartPrice = 0;
                 let arr = []
                 for (let sale of message.arr) {
-                    // const message = `[${getFormattedCurrentTime()}]: ${formatterGameId(sale.appid)} ${sale.marketName}, Price: ${(sale.salePrice / 100).toFixed(2)} ${sale.currency} ${sale.pattern == null ? '' : ', Pattern: ' + sale.pattern} ${sale.wear == null ? '' : ', Wear: ' + sale.wear}`;
-                    // Logger.addLog(message);
                     let formattedPrice = sale.salePrice / 100
                     if (buyOrder != null && buyOrder[sale.marketHashName]) {
                         let leastBuyerPrice = buyOrder[sale.marketHashName];
@@ -62,6 +60,9 @@ chrome.runtime.onMessage.addListener(function (message, sender, sendResponse) {
                                 if (profitData > 0 && profit < profitData) {
                                     continue;
                                 }
+
+                                const message = `[${getFormattedCurrentTime()}]: ${formatterGameId(sale.appid)} ${sale.marketName}, Price: ${(sale.salePrice / 100).toFixed(2)} ${sale.currency} ${sale.pattern == null ? '' : ', Pattern: ' + sale.pattern} ${sale.wear == null ? '' : ', Wear: ' + sale.wear}`;
+                                Logger.addLog(message);
                                 cartPrice += sale.salePrice;
                                 arr.push(addItemToCart(sale))
                                 continue;
@@ -113,6 +114,7 @@ chrome.runtime.onMessage.addListener(function (message, sender, sendResponse) {
                 break;
             case "redirectSkinport":
                 // Logger.addLog(`[${getFormattedCurrentTime()}]: ` + "定期检查,未打开market页面,跳转至market页面")
+                console.log('重定向到Skinport')
                 window.location.href = "https://skinport.com/zh/market";
                 break;
             case "info":
