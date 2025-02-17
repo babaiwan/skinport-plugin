@@ -145,6 +145,19 @@ chrome.runtime.onMessage.addListener(function (message, sender, sendResponse) {
     }
 });
 
+function formatterGameId(gameId) {
+    switch (gameId) {
+        case 252490:
+            return '[Rust] '
+        case 570:
+            return '[Dota2] '
+        case 730:
+            return '[Csgo2] '
+        default:
+            return '[未知] '
+    }
+}
+
 function addItemToCart(sale) {
     Logger.addLog(`[${getFormattedCurrentTime()}]: ` + "添加到购物车 " + sale.marketName)
     const params = new URLSearchParams();
