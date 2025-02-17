@@ -525,14 +525,16 @@ document.addEventListener('DOMContentLoaded', () => {
             getStorageData('savedData'),            // { name1: price1 , name2:...}
             getStorageData('cnNameDic'),
             getStorageData('paintWearSavedData'),   // { name1:{minPaintWear:0,maxPaintWear:0.03,price:11}, name2:... }
-            getStorageData('paintIndexSavedData')   // { name1:{paintIndexArr:[879,888],price:25} }
-        ]).then(([savedData, cnNameDic, paintWearSavedData, paintIndexSavedData]) => {
+            getStorageData('paintIndexSavedData'),   // { name1:{paintIndexArr:[879,888],price:25} }
+            getStorageData('stickerIndexData')
+        ]).then(([savedData, cnNameDic, paintWearSavedData, paintIndexSavedData,stickerIndexData]) => {
             // 确保我们获取到了两个数据
-            if (savedData && cnNameDic && paintWearSavedData && paintIndexSavedData) {
+            if (savedData || cnNameDic || paintWearSavedData || paintIndexSavedData || stickerIndexData) {
                 const generalRules = savedData || {};  // 默认空对象以防数据为空
                 const engMappingRules = cnNameDic || {}
                 const paintWearRules = paintWearSavedData || {};  // 默认空对象
                 const paintIndexRules = paintIndexSavedData || {};  // 默认空对象
+                const stickerIndexRules = stickerIndexData || {};
 
                 // 转换为适合 Excel 的格式
                 const generalData = Object.entries(generalRules).map(([name, price]) => ([name, price, engMappingRules[name]]));  // 生成数组而不是对象
@@ -554,11 +556,13 @@ document.addEventListener('DOMContentLoaded', () => {
                     return [name, paintIndexStr, price];
                 });
 
+                const stickerData = Object.entries(stickerIndexRules).map(([name, price]) => ([name, price]));  // 生成数组而不是对象
 
                 // 创建工作表并转化为 Excel 格式，设置 header: false 以避免列头
                 const wsGeneral = XLSX.utils.aoa_to_sheet(generalData);
                 const wsPtWear = XLSX.utils.aoa_to_sheet(paintWearData);
                 const wsPtIndex = XLSX.utils.aoa_to_sheet(paintIndexData);
+                const wsStickerPrice = XLSX.utils.aoa_to_sheet(stickerData);
 
                 // 设置列宽 (第一列宽度为 20，第二列宽度为 10)
                 wsGeneral['!cols'] = [
@@ -574,12 +578,17 @@ document.addEventListener('DOMContentLoaded', () => {
                     {wch: 50},  // 第一列宽度设置为 50
                     {wch: 10}   // 第二列宽度设置为 10
                 ];
+                wsStickerPrice['!cols'] = [
+                    {wch: 50},  // 第一列宽度设置为 50
+                    {wch: 10}   // 第二列宽度设置为 10
+                ];
 
                 // 创建工作簿并添加工作表
                 const wb = XLSX.utils.book_new();
                 XLSX.utils.book_append_sheet(wb, wsGeneral, "告警价格");
                 XLSX.utils.book_append_sheet(wb, wsPtWear, "磨损区间");
                 XLSX.utils.book_append_sheet(wb, wsPtIndex, "模板区间");
+                XLSX.utils.book_append_sheet(wb, wsStickerPrice, "贴纸价格");
 
                 // 将工作簿导出为二进制 Excel 数据
                 const wbout = XLSX.write(wb, {bookType: "xlsx", type: "binary"});
@@ -624,15 +633,20 @@ document.addEventListener('DOMContentLoaded', () => {
                 const data = e.target.result;
                 const workbook = XLSX.read(data, {type: 'binary'});
 
-                // 获取工作表
-                const wsGeneral = workbook.Sheets['告警价格'];
-                const wsPtWear = workbook.Sheets['磨损区间'];
-                const wsPtIndex = workbook.Sheets['模板区间'];
+                // 获取所有表名数组
+                const sheetNames = workbook.SheetNames;
+
+                // 根据索引获取工作表
+                const wsGeneral = workbook.Sheets[sheetNames[0]];
+                const wsPtWear = workbook.Sheets[sheetNames[1]];
+                const wsPtIndex = workbook.Sheets[sheetNames[2]];
+                const wsStickerIndex = workbook.Sheets[sheetNames[3]]
 
                 // 解析工作表数据
                 const generalData = XLSX.utils.sheet_to_json(wsGeneral, {header: 1, defval: ''});  // 使用 header: 1 解析为二维数组
                 const paintWearData = XLSX.utils.sheet_to_json(wsPtWear, {header: 1, defval: ''});
                 const paintIndexData = XLSX.utils.sheet_to_json(wsPtIndex, {header: 1, defval: ''});
+                const stickerIndexData = XLSX.utils.sheet_to_json(wsStickerIndex, {header: 1, defval: ''});
 
                 // 解析并重构数据
                 const generalRules = generalData.reduce((acc, row) => {
@@ -673,10 +687,19 @@ document.addEventListener('DOMContentLoaded', () => {
                     return acc;
                 }, {});
 
+                const stickerPriceRules = stickerIndexData.reduce((acc, row) => {
+                    const [name, price] = row;
+                    if (name && price) {
+                        acc[name] = price;  // 将 name 作为键，price 作为值
+                    }
+                    return acc;
+                }, {});
+
                 chrome.storage.local.set({
                     'savedData': generalRules,
                     'paintWearSavedData': paintWearRules,
-                    'paintIndexSavedData': paintIndexRules
+                    'paintIndexSavedData': paintIndexRules,
+                    'stickerIndexData':stickerPriceRules
                 }, function () {
                     displayPage(generalRules, paintWearRules, paintIndexRules, currentPage);
                     alert('数据已成功导入!');

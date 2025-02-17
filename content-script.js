@@ -6,6 +6,7 @@ let _csrf = null;
 let buyOrder = null;
 let paintWearOrder = null;
 let paintIndexOrder = null;
+let stickerPriceData = null;
 let autoBuy = false;
 let buydelayTime = 0;
 let profitRateData = 1
@@ -51,6 +52,16 @@ chrome.runtime.onMessage.addListener(function (message, sender, sendResponse) {
                 let cartPrice = 0;
                 let arr = []
                 for (let sale of message.arr) {
+                    let message = `[${getFormattedCurrentTime()}]: ${formatterGameId(sale.appid)} ${sale.marketName}, Price: ${(sale.salePrice / 100).toFixed(2)} ${sale.currency} ${sale.pattern == null ? '' : ', Pattern: ' + sale.pattern} ${sale.wear == null ? '' : ', Wear: ' + sale.wear}`;
+                    if (sale.stickers.length != 0){
+                        let stickerPrice = 0;
+                        for (sticker of sale.stickers){
+                            message += "[贴纸]: Sticker | " + sticker.name + " "
+                            stickerPrice += stickerPriceData[`Sticker | ${sticker.name}`]
+                        }
+                        message += "贴纸总价:" + stickerPrice
+                    }
+                    console.log(message)
                     let formattedPrice = sale.salePrice / 100
                     if (buyOrder != null && buyOrder[sale.marketHashName]) {
                         let leastBuyerPrice = buyOrder[sale.marketHashName];
@@ -60,8 +71,6 @@ chrome.runtime.onMessage.addListener(function (message, sender, sendResponse) {
                                 if (profitData > 0 && profit < profitData) {
                                     continue;
                                 }
-
-                                const message = `[${getFormattedCurrentTime()}]: ${formatterGameId(sale.appid)} ${sale.marketName}, Price: ${(sale.salePrice / 100).toFixed(2)} ${sale.currency} ${sale.pattern == null ? '' : ', Pattern: ' + sale.pattern} ${sale.wear == null ? '' : ', Wear: ' + sale.wear}`;
                                 Logger.addLog(message);
                                 cartPrice += sale.salePrice;
                                 arr.push(addItemToCart(sale))
@@ -78,6 +87,7 @@ chrome.runtime.onMessage.addListener(function (message, sender, sendResponse) {
                         for (const rule of paintWearRules) {
                             if (sale.wear > rule.minPaintWear && sale.wear < rule.maxPaintWear && formattedPrice <= rule.price) {
                                 cartPrice += sale.salePrice;
+                                Logger.addLog(message);
                                 arr.push(addItemToCart(sale));
                                 matched = true;
                                 break; // 匹配到规则后退出循环
@@ -92,6 +102,7 @@ chrome.runtime.onMessage.addListener(function (message, sender, sendResponse) {
                         let pattern = sale.pattern
                         if (pattern && paintIndexArr.indexOf(pattern) !== -1 && formattedPrice <= paintIndexOrder[sale.marketHashName].price) {
                             cartPrice += sale.salePrice;
+                            Logger.addLog(message);
                             arr.push(addItemToCart(sale))
                             continue;
                         }
@@ -159,7 +170,6 @@ function formatterGameId(gameId) {
 }
 
 function addItemToCart(sale) {
-    Logger.addLog(`[${getFormattedCurrentTime()}]: ` + "添加到购物车 " + sale.marketName)
     const params = new URLSearchParams();
     params.append("sales[0][id]", sale.saleId);
     params.append("sales[0][price]", sale.salePrice);
@@ -477,14 +487,16 @@ $(document).ready(function () {
             getStorageData('paintIndexSavedData'),   // { name1:{paintIndexArr:[879,888],price:25} }
             getStorageData('profitRate'),
             getStorageData('minAddCartPrice'),
-            getStorageData('profit')
-        ]).then(([savedData, paintWearSavedData, paintIndexSavedData, profitRate, minAddCartPrice, profit]) => {
+            getStorageData('profit'),
+            getStorageData('stickerIndexData')
+        ]).then(([savedData, paintWearSavedData, paintIndexSavedData, profitRate, minAddCartPrice, profit,stickerIndexData]) => {
             buyOrder = savedData
             paintWearOrder = paintWearSavedData
             paintIndexOrder = paintIndexSavedData
             profitRateData = Number(profitRate) || 1
             minAddCartPriceData = Number(minAddCartPrice) || 0
             profitData = Number(profit) || 0
+            stickerPriceData = stickerIndexData || {}
         })
 
         reloadCsrfAndCurrency()
