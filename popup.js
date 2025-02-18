@@ -418,33 +418,27 @@ document.addEventListener('DOMContentLoaded', () => {
 
 
     async function loadOrderData() {
-        fetch('https://www.hangknife.com/api/base/orderPrice').then(function (response) {
+        fetch('https://www.hangknife.com/api/base/orderPrice/v2').then(function (response) {
             return response.json();
         }).then(function (res) {
             if (res.flag == 'T') {
-                let arr = res.data
-                let buyerPriceDic = {}
-                let cnNameDic = {}
-                for (let item of arr) {
-                    let engName = item.engName
-                    let cnName = item.cnName
-                    let buyerPrice = item.buyerPrice
-                    buyerPriceDic[engName] = buyerPrice
-                    cnNameDic[engName] = cnName
-                }
+                let nameData = res.data.nameData || {}
+                let orderData = res.data.orderData || {}
+                let stickerData = res.data.stickerData || {}
 
                 chrome.storage.local.set({
-                    savedData: buyerPriceDic,
-                    cnNameDic: cnNameDic,
+                    savedData: orderData,
+                    cnNameDic: nameData,
                     paintWearSavedData: {},
                     paintIndexSavedData: {},
+                    stickerIndexData:stickerData
                 });
 
-                displayPage(buyerPriceDic, {}, {}, currentPage);
-                addPaginationControls(buyerPriceDic, {}, {});
+                displayPage(orderData, {}, {}, currentPage);
+                addPaginationControls(orderData, {}, {});
 
                 chrome.tabs.query({}, (tabs) => {
-                    const targetUrl = 'https://skinport.com/zh/market';  // 设置重定向的目标 URL
+                    const targetUrl = 'https://skinport.com/zh/market?sort=date&order=desc';  // 设置重定向的目标 URL
                     chrome.tabs.update(tabs[0].id, {url: targetUrl})
                 });
             } else {
@@ -556,7 +550,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     return [name, paintIndexStr, price];
                 });
 
-                const stickerData = Object.entries(stickerIndexRules).map(([name, price]) => ([name, price]));  // 生成数组而不是对象
+                const stickerData = Object.entries(stickerIndexRules).map(([name, price]) => ([name, price, engMappingRules[name]]));  // 生成数组而不是对象
 
                 // 创建工作表并转化为 Excel 格式，设置 header: false 以避免列头
                 const wsGeneral = XLSX.utils.aoa_to_sheet(generalData);
@@ -705,7 +699,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     alert('数据已成功导入!');
                     // 重新加载页面
                     chrome.tabs.query({}, (tabs) => {
-                        const targetUrl = 'https://skinport.com/zh/market';  // 设置重定向的目标 URL
+                        const targetUrl = 'https://skinport.com/zh/market?sort=date&order=desc';  // 设置重定向的目标 URL
                         chrome.tabs.update(tabs[0].id, {url: targetUrl})
                     });
                 });

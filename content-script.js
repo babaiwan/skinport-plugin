@@ -52,19 +52,30 @@ chrome.runtime.onMessage.addListener(function (message, sender, sendResponse) {
                 let cartPrice = 0;
                 let arr = []
                 for (let sale of message.arr) {
-                    let message = `[${getFormattedCurrentTime()}]: ${formatterGameId(sale.appid)} ${sale.marketName}, Price: ${(sale.salePrice / 100).toFixed(2)} ${sale.currency} ${sale.pattern == null ? '' : ', Pattern: ' + sale.pattern} ${sale.wear == null ? '' : ', Wear: ' + sale.wear}`;
-                    if (sale.stickers.length != 0){
-                        let stickerPrice = 0;
-                        for (sticker of sale.stickers){
-                            message += "[贴纸]: Sticker | " + sticker.name + " "
-                            stickerPrice += stickerPriceData[`Sticker | ${sticker.name}`]
-                        }
-                        message += "贴纸总价:" + stickerPrice
+                    let stickerPrice = 0;
+                    let leastBuyerPrice = null;
+                    if (buyOrder != null){
+                        leastBuyerPrice = buyOrder[sale.marketHashName];
                     }
-                    console.log(message)
+                    let message = `[${getFormattedCurrentTime()} ${formatterGameId(sale.appid)}]: ${sale.marketName}, 价格: ${(sale.salePrice / 100).toFixed(2)} ${sale.currency} ${sale.pattern == null ? '' : ', 图案: ' + sale.pattern} ${sale.wear == null ? '' : ', Wear: ' + (sale.wear).toFixed(5)}  `;
+                    message += "[求购底价]:" + leastBuyerPrice + " CNY ";
+                    if (sale.stickers.length != 0){
+                        message += "[贴纸]:"
+                        for (sticker of sale.stickers){
+                            message += "Sticker | " + sticker.name + ", "
+                            stickerPrice += stickerPriceData[`Sticker | ${sticker.name}`] || 0
+                        }
+                        message += "[贴纸总价]:" + stickerPrice.toFixed(2)
+
+                        if (stickerPrice > 0){
+                            // (出售价格-区间底价-挂件价格)÷印花总价
+                            message += "[贴纸溢价率]:" +  ((sale.salePrice / 100 - leastBuyerPrice) / stickerPrice).toFixed(2) * 100 + "%";
+                        }
+
+                    }
                     let formattedPrice = sale.salePrice / 100
-                    if (buyOrder != null && buyOrder[sale.marketHashName]) {
-                        let leastBuyerPrice = buyOrder[sale.marketHashName];
+                    if (leastBuyerPrice != null && leastBuyerPrice > 0) {
+                        console.log(message)
                         let profit = leastBuyerPrice - formattedPrice
                         if (leastBuyerPrice) {
                             if (leastBuyerPrice != null && (formattedPrice / leastBuyerPrice) <= profitRateData && formattedPrice >= minAddCartPriceData) {
@@ -126,7 +137,7 @@ chrome.runtime.onMessage.addListener(function (message, sender, sendResponse) {
             case "redirectSkinport":
                 // Logger.addLog(`[${getFormattedCurrentTime()}]: ` + "定期检查,未打开market页面,跳转至market页面")
                 console.log('重定向到Skinport')
-                window.location.href = "https://skinport.com/zh/market";
+                window.location.href = "https://skinport.com/zh/market?sort=date&order=desc";
                 break;
             case "info":
                 // Logger.addLog(`[${getFormattedCurrentTime()}]: ` + message.data)
@@ -159,13 +170,13 @@ chrome.runtime.onMessage.addListener(function (message, sender, sendResponse) {
 function formatterGameId(gameId) {
     switch (gameId) {
         case 252490:
-            return '[Rust] '
+            return 'Rust '
         case 570:
-            return '[Dota2] '
+            return 'Dota2 '
         case 730:
-            return '[Csgo2] '
+            return 'Csgo2 '
         default:
-            return '[未知] '
+            return '未知 '
     }
 }
 
@@ -206,7 +217,7 @@ function getFormattedCurrentTime() {
     return formattedTime;
 }
 
-function addObserver() {
+function addPaymentObserver() {
     console.log('添加监听函数')
     window.addEventListener('message', function (event) {
         let data;
@@ -346,6 +357,23 @@ function addObserver() {
     } catch (e) {
         console.log(e.message)
     }
+}
+
+function clickLiveButton(){
+// 等待页面完全加载完成
+    console.log('click Live Button')
+    setTimeout(_=>{
+        // 查找要点击的按钮
+        const targetButton = document.querySelector('button.LiveBtn'); // 替换为实际的按钮选择器
+        console.log(targetButton)
+        if (targetButton) {
+            // 模拟点击按钮
+            targetButton.click();
+            console.log('Button clicked!');
+        } else {
+            console.log('Button not found.');
+        }
+    }, 5 * 1000)
 }
 
 function checkCanSubmit() {
@@ -500,7 +528,9 @@ $(document).ready(function () {
         })
 
         reloadCsrfAndCurrency()
-        addObserver()
+        addPaymentObserver()
+        clickLiveButton()
+        
         // 调用cart判断是否已登录
         fetch(cartApi).then(response => {
             if (!response.ok) {

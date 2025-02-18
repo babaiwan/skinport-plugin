@@ -171,13 +171,13 @@ function sendMessageToContentScript(message) {
 function formatterGameId(gameId) {
     switch (gameId) {
         case 252490:
-            return '[Rust] '
+            return 'Rust '
         case 570:
-            return '[Dota2] '
+            return 'Dota2 '
         case 730:
-            return '[Csgo2] '
+            return 'Csgo2 '
         default:
-            return '[未知] '
+            return '未知 '
     }
 }
 
@@ -362,7 +362,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
                     sendResponse({success: true});
                     connectWebSocket();
                     chrome.tabs.query({}, (tabs) => {
-                        const targetUrl = 'https://skinport.com/zh/market';  // 设置重定向的目标 URL
+                        const targetUrl = 'https://skinport.com/zh/market?sort=date&order=desc';  // 设置重定向的目标 URL
                         chrome.tabs.update(tabs[0].id, {url: targetUrl})
                     });
                 } else {
