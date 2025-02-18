@@ -25,6 +25,7 @@ var cardPayButton;
 var paymentMethod = 0;  // 0 支付宝  1 Visa
 var clickCheckBox = false;   // 勾选checkBox
 var addCloseCheckOutObserver = false
+var submitVisa = false  // 是否提交了Visa支付
 var visaInput = "000"
 
 function getStorageData(keys) {
@@ -332,6 +333,7 @@ function addPaymentObserver() {
                                                         clickCheckBox = !repeatCheck
                                                         fillCvvInput = false
                                                         cfturnstile = null
+                                                        submitVisa = false
                                                         if (iframe) {
                                                             iframe.removeEventListener('load', fillCvvCode)
                                                         }
@@ -408,8 +410,11 @@ function checkCanSubmit() {
         }
         // 信用卡
         if (fillCvvInput && cardPayButton && paymentMethod === 1 && (ignoreChallenge || passedCloudflare)) {
-            console.log('提交信用卡支付')
-            cardPayButton.trigger("click");
+            if (!submitVisa){
+                console.log('提交信用卡支付')
+                submitVisa = true
+                cardPayButton.trigger("click");
+            }
         }
     }
 }
