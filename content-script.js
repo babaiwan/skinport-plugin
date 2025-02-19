@@ -42,7 +42,7 @@ function getStorageData(keys) {
 
 // 监听来自 background.js 的消息
 chrome.runtime.onMessage.addListener(function (message, sender, sendResponse) {
-    // console.log(message);
+    console.log('received from background:'+message.action);
     if (message.action) {
         switch (message.action) {
             case "listed":
@@ -135,9 +135,9 @@ chrome.runtime.onMessage.addListener(function (message, sender, sendResponse) {
 
 
                 break;
-            case "redirectSkinport":
+            case "refreshOnTime":
                 // Logger.addLog(`[${getFormattedCurrentTime()}]: ` + "定期检查,未打开market页面,跳转至market页面")
-                console.log('重定向到Skinport')
+                console.log('重定向到Market')
                 window.location.href = "https://skinport.com/zh/market?sort=date&order=desc";
                 break;
             case "info":
@@ -164,7 +164,6 @@ chrome.runtime.onMessage.addListener(function (message, sender, sendResponse) {
             default:
                 break;
         }
-
     }
 });
 

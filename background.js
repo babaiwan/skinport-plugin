@@ -281,7 +281,7 @@ function refreshOnTime() {
     console.log('定时刷新')
     // 校验是否打开着skinport/cart页面
     chrome.tabs.query({}, function (tabs) {
-        chrome.tabs.sendMessage(tabs[0].id, {action: 'redirectSkinport'});
+        chrome.tabs.sendMessage(tabs[0].id, {action: 'refreshOnTime'});
     });
 }
 
