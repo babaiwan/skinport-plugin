@@ -14,7 +14,7 @@
         }
 
         .message-container {
-            height: 155px;
+            height: 95px;
             overflow: auto;
         }
 
@@ -55,7 +55,6 @@
         }
 
         input {
-            flex: 1;
             padding: 8px;
             margin-right: 10px;
             border: 1px solid #ccc;
@@ -150,6 +149,18 @@
             -webkit-user-select: none;
         }
 
+        .el-form-item{
+            display: flex;
+            align-items: center;
+            margin-left: 12px;
+            max-width: 225px;
+            font-size: 13px;
+            height: 35px;
+        }
+
+        .el-form-item__label{
+            width: 90px;
+        }
     </style>
 </head>
 <body style="min-height: 300px">
@@ -169,8 +180,8 @@
         <!-- 消息将动态添加到这里 -->
     </div>
 
-    <div style="display: flex; gap: 8px;align-items: center;margin-top: 8px">
-        <label style="font-size: 14px; font-weight: bold;width: 110px">默认支付方式</label>
+    <div style="display: flex; gap: 8px;align-items: center;margin-top: 4px">
+        <label style="font-size: 14px; font-weight: bold;width: 90px">默认支付方式</label>
         <div style="display: flex; gap: 16px;align-items: center">
             <label style="display: flex; align-items: center; gap: 4px;" class="radio">
                 <input style="margin: 0" type="radio" name="paymentMethod" value="支付宝" id="alipayOption" checked>
@@ -187,35 +198,59 @@
         <input style="width: 40px;flex: 0" type="text" id="VisaInput" placeholder="默认Visa安全码">
     </div>
 
-    <div style="display: flex; align-items: center; margin-top: 12px; margin-bottom: 12px">
+    <div style="margin: 4px 0;display: flex">
         <!-- Switch 开关 -->
-        <div style="display: flex; align-items: center; flex: 1;">
-            <!-- 输入邮箱地址 -->
-            <div style="display: flex">
-                <input style="width: 90px" type="text" id="emailInput" placeholder="邮箱地址">
-                <input style="width: 55px" type="text" id="profitRate" placeholder="低于求购倍数">
-                <input style="width: 55px" type="text" id="minAddCartPrice" placeholder="最低价格">
-                <input style="width: 55px" type="text" id="profit" placeholder="净利润">
+        <div style="width: 30%">
+            <div class="el-form-item">
+                <label class="el-form-item__label"
+                       style="text-align: center;vertical-align: middle;font-size: 13px;color: #606266;line-height: 40px;padding: 0 8px 0 0;box-sizing: border-box;">求购倍数</label>
+                <input style="width: 55px;flex: 1" type="text" id="profitRate" placeholder="求购倍数">
             </div>
-            <div style="display: flex; align-items: center; margin-left: 12px">
-
-                <div style="display: flex;align-items: center;margin-right: 8px">
-                    <label for="repeatCheck">重复下单:</label>
-                    <input type="checkbox" id="repeatCheck" checked style="margin: 0">
-                </div>
-
-                <div id="enableFeatureDiv" style="display: flex;align-items: center;margin-right: 8px">
-                    <label for="enableFeature">自动下单:</label>
+            <div class="el-form-item">
+                <label class="el-form-item__label"
+                       style="text-align: center;vertical-align: middle;font-size: 13px;color: #606266;line-height: 40px;padding: 0 8px 0 0;box-sizing: border-box;">最低价格</label>
+                <input style="width: 55px;flex: 1" type="text" id="minAddCartPrice" placeholder="最低价格">
+            </div>
+            <div class="el-form-item">
+                <label class="el-form-item__label"
+                       style="text-align: center;vertical-align: middle;font-size: 13px;color: #606266;line-height: 40px;padding: 0 8px 0 0;box-sizing: border-box;">最低利润</label>
+                <input style="width: 55px;flex: 1" type="text" id="profit" placeholder="最低利润">
+            </div>
+            <div class="el-form-item">
+                <label class="el-form-item__label"
+                       style="text-align: center;vertical-align: middle;font-size: 13px;color: #606266;line-height: 40px;padding: 0 8px 0 0;box-sizing: border-box;">邮箱地址</label>
+                <input style="width: 55px;flex: 1" type="text" id="emailInput" placeholder="邮箱地址">
+            </div>
+        </div>
+        <div style="width: 30%">
+            <div class="el-form-item">
+                <label class="el-form-item__label"
+                       style="text-align: center;vertical-align: middle;font-size: 13px;color: #606266;line-height: 40px;padding: 0 8px 0 0;box-sizing: border-box;">重复下单</label>
+                <input type="checkbox" id="repeatCheck" checked style="margin: 0">
+            </div>
+            <div style="display: flex">
+                <div class="el-form-item" id="enableFeatureDiv">
+                    <label class="el-form-item__label"
+                           style="text-align: center;vertical-align: middle;font-size: 13px;color: #606266;line-height: 40px;padding: 0 8px 0 0;box-sizing: border-box;">自动下单</label>
                     <input type="checkbox" id="enableFeature" checked style="margin: 0">
                 </div>
-
-                <div id="ignoreChallengeDiv" style="display: flex;align-items: center;margin-right: 8px">
-                    <label for="ignoreChallenge">延时下单:</label>
+                <div class="el-form-item" id="ignoreChallengeDiv">
+                    <label class="el-form-item__label"
+                           style="text-align: center;vertical-align: middle;font-size: 13px;color: #606266;line-height: 40px;padding: 0 8px 0 0;box-sizing: border-box;">延时下单</label>
                     <input type="checkbox" id="ignoreChallenge" style="margin: 0">
                     <input type="number" id="delayTime" placeholder="延时s" style="margin-left: 10px;width: 55px" min="1">
                 </div>
+            </div>
 
-                <button id="reloadOrder">重新加载</button>
+            <div class="el-form-item">
+                <label class="el-form-item__label"
+                       style="text-align: center;vertical-align: middle;font-size: 13px;color: #606266;line-height: 40px;padding: 0 8px 0 0;box-sizing: border-box;">贴纸总价</label>
+                <input style="width: 80px" type="text" id="stickerPrice" placeholder="贴纸总价">
+            </div>
+            <div class="el-form-item">
+                <label class="el-form-item__label"
+                       style="text-align: center;vertical-align: middle;font-size: 13px;color: #606266;line-height: 40px;padding: 0 8px 0 0;box-sizing: border-box;">贴纸溢价率</label>
+                <input style="width: 80px" type="text" id="stickerRate" placeholder="贴纸溢价率">
             </div>
         </div>
     </div>
@@ -223,11 +258,12 @@
     <div>
         <div class="input-container">
             <!-- 添加搜索框 -->
-            <input type="text" id="searchInput" placeholder="搜索 MarketHashName...">
+            <input style="flex: 1" type="text" id="searchInput" placeholder="搜索 MarketHashName...">
             <button id="searchButton">搜索</button>
-            <button style="margin-left: 8px" id="exportOrderData">导出Excel</button>
-            <button style="margin-left: 8px" id="importOrderData">导入Excel</button>
-            <button style="margin-left: 8px" id="exportLogs">下单日志</button>
+            <button style="margin-left: 8px;" id="reloadOrder">重新加载</button>
+            <button style="margin-left: 8px;" id="exportOrderData">导出Excel</button>
+            <button style="margin-left: 8px;" id="importOrderData">导入Excel</button>
+            <button style="margin-left: 8px;" id="exportLogs">下单日志</button>
         </div>
         <table id="settingsTable">
             <thead>

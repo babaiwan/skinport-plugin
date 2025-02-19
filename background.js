@@ -114,7 +114,14 @@ async function connectWebSocket() {
 
                                             // 2. 拼接传过来的数据,并更新到cachedMessages
                                             sales.forEach(sale => {
-                                                const message = `${formatterGameId(sale.appid)} ${getFormattedCurrentTime()} ${sale.marketName}, Price: ${(sale.salePrice / 100).toFixed(2)} ${sale.currency} ${sale.pattern == null ? '' : ', Pattern: ' + sale.pattern} ${sale.wear == null ? '' : ', Wear: ' + sale.wear}`;
+                                                let message = `[${getFormattedCurrentTime()} ${formatterGameId(sale.appid)}]: ${sale.marketName}, 价格: ${(sale.salePrice / 100).toFixed(2)} ${sale.currency} ${sale.pattern == null ? '' : ', 图案: ' + sale.pattern} ${sale.wear == null ? '' : ', Wear: ' + (sale.wear).toFixed(5)}  `;
+                                                if (sale.stickers.length != 0) {
+                                                    message += "[贴纸]:"
+                                                    for (sticker of sale.stickers) {
+                                                        message += "Sticker | " + sticker.name + ", "
+                                                    }
+                                                }
+
                                                 cachedMessages.push(message);
                                                 if (cachedMessages.length >= 10) {
                                                     cachedMessages.shift()

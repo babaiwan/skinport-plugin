@@ -138,7 +138,9 @@ chrome.runtime.onMessage.addListener(function (message, sender, sendResponse) {
             case "refreshOnTime":
                 // Logger.addLog(`[${getFormattedCurrentTime()}]: ` + "定期检查,未打开market页面,跳转至market页面")
                 console.log('重定向到Market')
-                window.location.href = "https://skinport.com/zh/market?sort=date&order=desc";
+                if (window.location.href != 'https://skinport.com/zh/market?sort=date&order=desc'){
+                    window.location.href = "https://skinport.com/zh/market?sort=date&order=desc";
+                }
                 break;
             case "info":
                 // Logger.addLog(`[${getFormattedCurrentTime()}]: ` + message.data)
