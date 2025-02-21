@@ -27,6 +27,8 @@ var clickCheckBox = false;   // 勾选checkBox
 var addCloseCheckOutObserver = false
 var submitVisa = false  // 是否提交了Visa支付
 var visaInput = "000"
+var purchaseStickerGun = false
+var stickerGunRate = 0.01
 
 function getStorageData(keys) {
     return new Promise((resolve, reject) => {
@@ -60,20 +62,6 @@ chrome.runtime.onMessage.addListener(function (message, sender, sendResponse) {
                     }
                     let message = `[${getFormattedCurrentTime()} ${formatterGameId(sale.appid)}]: ${sale.marketName}, 价格: ${(sale.salePrice / 100).toFixed(2)} ${sale.currency} ${sale.pattern == null ? '' : ', 图案: ' + sale.pattern} ${sale.wear == null ? '' : ', Wear: ' + (sale.wear).toFixed(5)}  `;
                     message += "[求购底价]:" + leastBuyerPrice + " CNY ";
-                    if (sale.stickers.length != 0){
-                        message += "[贴纸]:"
-                        for (sticker of sale.stickers){
-                            message += "Sticker | " + sticker.name + ", "
-                            stickerPrice += stickerPriceData[`Sticker | ${sticker.name}`] || 0
-                        }
-                        message += "[贴纸总价]:" + stickerPrice.toFixed(2)
-
-                        if (stickerPrice > 0){
-                            // (出售价格-区间底价-挂件价格)÷印花总价
-                            message += "[贴纸溢价率]:" +  ((sale.salePrice / 100 - leastBuyerPrice) / stickerPrice).toFixed(2) * 100 + "%";
-                        }
-
-                    }
                     let formattedPrice = sale.salePrice / 100
                     if (leastBuyerPrice != null && leastBuyerPrice > 0) {
                         console.log(message)
@@ -119,6 +107,27 @@ chrome.runtime.onMessage.addListener(function (message, sender, sendResponse) {
                             continue;
                         }
                     }
+
+                    if (purchaseStickerGun && stickerPrice != null && sale.stickers.length != 0 && stickerGunRate != 0){
+                        message += "[贴纸]:"
+                        for (sticker of sale.stickers){
+                            message += "Sticker | " + sticker.name + ", "
+                            stickerPrice += stickerPriceData[`Sticker | ${sticker.name}`] || 0
+                        }
+                        message += "[贴纸总价]:" + stickerPrice.toFixed(2)
+
+                        if (stickerPrice > 0){
+                            let curStickerGunRate = ((sale.salePrice / 100 - leastBuyerPrice) / stickerPrice).toFixed(2)
+                            // (出售价格-区间底价-挂件价格)÷印花总价
+                            message += "[贴纸溢价率]:" +  curStickerGunRate * 100 + "%";
+                            if (curStickerGunRate <= stickerGunRate){
+                                cartPrice += sale.salePrice;
+                                Logger.addLog(message);
+                                arr.push(addItemToCart(sale));
+                                continue;
+                            }
+                        }
+                    }
                 }
 
                 if (arr.length > 0) {
@@ -156,9 +165,6 @@ chrome.runtime.onMessage.addListener(function (message, sender, sendResponse) {
                 break
             case "sendAlertEmail":
                 sendAlertEmail(message.data)
-                break;
-            case "updateRepeatCheck":
-                repeatCheck = message.value
                 break;
             case "updateBuyConfig":
                 updateBuyConfig()
@@ -475,12 +481,18 @@ function updateBuyConfig() {
         getStorageData('enableFeature'),
         getStorageData('delayTime'),
         getStorageData('paymentMethod'),
-        getStorageData('visaInput')
-    ]).then(([ignoreChallenge, enableFeature, delayTime, payMethod, storedVisaInput]) => {
+        getStorageData('visaInput'),
+        getStorageData('repeatCheck'),
+        getStorageData('purchaseStickerGun'),
+        getStorageData('stickerGunRate')
+    ]).then(([ignoreChallenge, enableFeature, delayTime, payMethod, storedVisaInput,repeatCheckInput,purchaseStickerGunInput,stickerGunRateInput]) => {
         autoBuy = ignoreChallenge || enableFeature
         buydelayTime = delayTime * 1000 || 0
         paymentMethod = payMethod || 0
         visaInput = storedVisaInput || '000'
+        repeatCheck = repeatCheckInput || false
+        purchaseStickerGun = purchaseStickerGunInput || false
+        stickerGunRate = stickerGunRateInput || 0.01
     })
 }
 

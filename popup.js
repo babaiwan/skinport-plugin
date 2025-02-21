@@ -138,6 +138,11 @@ document.addEventListener('DOMContentLoaded', () => {
         enableFeatureSwitch.checked = data.enableFeature;
     });
 
+    chrome.storage.local.get('purchaseStickerGun', (data) => {
+        const purchaseStickerGun = document.getElementById('purchaseStickerGun');
+        purchaseStickerGun.checked = data.purchaseStickerGun || false;
+    });
+
     chrome.storage.local.get('ignoreChallenge', (data) => {
         const ignoreChallenge = document.getElementById('ignoreChallenge');
         ignoreChallenge.checked = data.ignoreChallenge;
@@ -164,29 +169,11 @@ document.addEventListener('DOMContentLoaded', () => {
         document.getElementById('VisaInput').value = data.visaInput || '000'
     });
 
-    document.querySelectorAll('input[name="paymentMethod"]').forEach((radio) => {
-        radio.addEventListener('change', (event) => {
-            const selectedMethod = event.target.value;
-
-            // 将选中的支付方式存储到 chrome.storage.local
-            let value = selectedMethod === '支付宝' ? 0 : 1
-            document.getElementById('VisaInput').disabled = (selectedMethod === '支付宝')
-            chrome.storage.local.set({ paymentMethod: value });
-
-            chrome.tabs.query({}, function (tabs) {
-                if (tabs.length === 0) {
-                    console.log("No tabs found.");
-                    return;
-                }
-
-                tabs.forEach((tab) => {
-                    chrome.tabs.sendMessage(tab.id, {'action': 'updateBuyConfig'});
-                });
-            });
-            
-        });
+    chrome.storage.local.get('stickerGunRate', (data) => {
+        document.getElementById('stickerGunRate').value = data.stickerGunRate || 0.01
     });
 
+    //
     enableFeatureCheckbox.addEventListener('change', (event) => {
         const enableFeature = event.target.checked;
 
@@ -247,6 +234,59 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     })
 
+    document.querySelectorAll('input[name="paymentMethod"]').forEach((radio) => {
+        radio.addEventListener('change', (event) => {
+            const selectedMethod = event.target.value;
+
+            // 将选中的支付方式存储到 chrome.storage.local
+            let value = selectedMethod === '支付宝' ? 0 : 1
+            document.getElementById('VisaInput').disabled = (selectedMethod === '支付宝')
+            chrome.storage.local.set({ paymentMethod: value });
+
+            chrome.tabs.query({}, function (tabs) {
+                if (tabs.length === 0) {
+                    console.log("No tabs found.");
+                    return;
+                }
+
+                tabs.forEach((tab) => {
+                    chrome.tabs.sendMessage(tab.id, {'action': 'updateBuyConfig'});
+                });
+            });
+
+        });
+    });
+
+    document.getElementById('purchaseStickerGun').addEventListener('change', (event) => {
+        const purchaseStickerGun = event.target.checked;
+        chrome.storage.local.set({purchaseStickerGun: purchaseStickerGun});
+        chrome.tabs.query({}, function (tabs) {
+            if (tabs.length === 0) {
+                console.log("No tabs found.");
+                return;
+            }
+
+            tabs.forEach((tab) => {
+                chrome.tabs.sendMessage(tab.id, {'action': 'updateBuyConfig'});
+            });
+        });
+    });
+
+    document.getElementById('stickerGunRate').addEventListener('change', (event) => {
+        const stickerGunRate = event.target.value;
+        chrome.storage.local.set({stickerGunRate: stickerGunRate});
+        chrome.tabs.query({}, function (tabs) {
+            if (tabs.length === 0) {
+                console.log("No tabs found.");
+                return;
+            }
+
+            tabs.forEach((tab) => {
+                chrome.tabs.sendMessage(tab.id, {'action': 'updateBuyConfig'});
+            });
+        });
+    });
+
     document.getElementById('repeatCheck').addEventListener('change', (event) => {
         const repeatCheck = event.target.checked;
         chrome.storage.local.set({repeatCheck: repeatCheck});
@@ -257,7 +297,7 @@ document.addEventListener('DOMContentLoaded', () => {
             }
 
             tabs.forEach((tab) => {
-                chrome.tabs.sendMessage(tab.id, {'action': 'updateRepeatCheck', value: repeatCheck});
+                chrome.tabs.sendMessage(tab.id, {'action': 'updateBuyConfig'});
             });
         });
     });
