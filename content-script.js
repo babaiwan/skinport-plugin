@@ -64,7 +64,6 @@ chrome.runtime.onMessage.addListener(function (message, sender, sendResponse) {
                     message += "[求购底价]:" + leastBuyerPrice + " CNY ";
                     let formattedPrice = sale.salePrice / 100
                     if (leastBuyerPrice != null && leastBuyerPrice > 0) {
-                        console.log(message)
                         let profit = leastBuyerPrice - formattedPrice
                         if (leastBuyerPrice) {
                             if (leastBuyerPrice != null && (formattedPrice / leastBuyerPrice) <= profitRateData && formattedPrice >= minAddCartPriceData) {
@@ -579,6 +578,7 @@ const Logger = {
 
     // 添加日志
     addLog(message) {
+        console.log(message)
         this.tobeLoggedData.push(message);
 
         // 如果没有正在写入，触发写入操作
