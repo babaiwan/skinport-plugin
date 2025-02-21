@@ -645,46 +645,43 @@ document.addEventListener('DOMContentLoaded', () => {
                 // 解析并重构数据
                 const generalRules = generalData.reduce((acc, row) => {
                     const [name, price] = row;
-                    if (name && price) {
-                        acc[name] = price;  // 将 name 作为键，price 作为值
+                    if (name) {
+                        let finalPrice = price === null ? 0 : price;
+                        acc[name] = finalPrice;  // 将 name 作为键，price 作为值
                     }
                     return acc;
                 }, {});
 
                 const paintWearRules = paintWearData.reduce((acc, row) => {
                     const [name, minPaintWear, maxPaintWear, price] = row;
-                    if (name && maxPaintWear && price) {
-                        // 如果 name 不存在，初始化为空数组
+                    if (name && maxPaintWear!== undefined) {
+                        const finalPrice = price === null? 0 : price;
                         if (!acc[name]) {
                             acc[name] = [];
                         }
-                        // 添加规则到该 name 对应的数组中
-                        acc[name].push({minPaintWear, maxPaintWear, price});
+                        acc[name].push({ minPaintWear, maxPaintWear, price: finalPrice });
                     }
                     return acc;
                 }, {});
 
                 const paintIndexRules = paintIndexData.reduce((acc, row) => {
                     const [name, paintIndexStr, price] = row;
-
-                    // 确保 name、paintIndex 和 price 都存在
-                    if (name && paintIndexStr && price) {
+                    if (name && paintIndexStr!== undefined) {
+                        const finalPrice = price === null? 0 : price;
                         let paintIndexArr;
-
-                        // 将 paintIndexStr 转为字符串，并拆分为数字数组
-                        paintIndexArr = String(paintIndexStr)  // 确保它是字符串
-                            .split(',')                         // 按逗号拆分
-                            .map(index => parseInt(index.trim(), 10));  // 转换为数字
-
-                        acc[name] = {paintIndexArr, price};
+                        paintIndexArr = String(paintIndexStr)
+                            .split(',')
+                            .map(index => parseInt(index.trim(), 10));
+                        acc[name] = { paintIndexArr, price: finalPrice };
                     }
                     return acc;
                 }, {});
 
                 const stickerPriceRules = stickerIndexData.reduce((acc, row) => {
                     const [name, price] = row;
-                    if (name && price) {
-                        acc[name] = price;  // 将 name 作为键，price 作为值
+                    if (name) {
+                        let finalPrice = price === null? 0 : price;
+                        acc[name] = finalPrice;
                     }
                     return acc;
                 }, {});
