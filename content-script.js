@@ -108,17 +108,17 @@ chrome.runtime.onMessage.addListener(function (message, sender, sendResponse) {
                     }
 
                     if (purchaseStickerGun && stickerPrice != null && sale.stickers.length != 0 && stickerGunRate != 0){
-                        message += "[贴纸]:"
+                        message += "[贴纸:"
                         for (sticker of sale.stickers){
                             message += "Sticker | " + sticker.name + ", "
                             stickerPrice += stickerPriceData[`Sticker | ${sticker.name}`] || 0
                         }
-                        message += "[贴纸总价]:" + stickerPrice.toFixed(2)
+                        message += " 总价:" + stickerPrice.toFixed(2)
 
                         if (stickerPrice > 0){
-                            let curStickerGunRate = ((sale.salePrice / 100 - leastBuyerPrice) / stickerPrice).toFixed(2)
+                            let curStickerGunRate = Number(((sale.salePrice / 100 - leastBuyerPrice) / stickerPrice).toFixed(2))
                             // (出售价格-区间底价-挂件价格)÷印花总价
-                            message += "[贴纸溢价率]:" +  curStickerGunRate * 100 + "%";
+                            message += ",贴纸溢价率:" +  curStickerGunRate * 100 + "%]";
                             if (curStickerGunRate <= stickerGunRate){
                                 cartPrice += sale.salePrice;
                                 Logger.addLog(message);
