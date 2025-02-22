@@ -60,8 +60,8 @@ chrome.runtime.onMessage.addListener(function (message, sender, sendResponse) {
                     if (buyOrder != null){
                         leastBuyerPrice = buyOrder[sale.marketHashName];
                     }
-                    let message = `[${getFormattedCurrentTime()} ${formatterGameId(sale.appid)}]: ${sale.marketName}, 价格: ${(sale.salePrice / 100).toFixed(2)} ${sale.currency} ${sale.pattern == null ? '' : ', 图案: ' + sale.pattern} ${sale.wear == null ? '' : ', Wear: ' + (sale.wear).toFixed(5)}  `;
-                    message += "[求购底价]:" + leastBuyerPrice + " CNY ";
+                    let message = `${getFormattedCurrentTime()} ${formatterGameId(sale.appid)}]: ${sale.marketName}, 价格: ${(sale.salePrice / 100).toFixed(2)} ${sale.currency} ${sale.pattern == null ? '' : ', 图案: ' + sale.pattern} ${sale.wear == null ? '' : ', Wear: ' + (sale.wear).toFixed(5)}  `;
+                    message += ",求购底价:" + leastBuyerPrice + " CNY ";
                     let formattedPrice = sale.salePrice / 100
                     if (leastBuyerPrice != null && leastBuyerPrice > 0) {
                         let profit = leastBuyerPrice - formattedPrice
@@ -70,7 +70,7 @@ chrome.runtime.onMessage.addListener(function (message, sender, sendResponse) {
                                 if (profitData > 0 && profit < profitData) {
                                     continue;
                                 }
-                                Logger.addLog("[底价捡漏]:"+message);
+                                Logger.addLog("[底价捡漏 "+message);
                                 cartPrice += sale.salePrice;
                                 arr.push(addItemToCart(sale))
                                 continue;
@@ -86,7 +86,7 @@ chrome.runtime.onMessage.addListener(function (message, sender, sendResponse) {
                         for (const rule of paintWearRules) {
                             if (sale.wear > rule.minPaintWear && sale.wear < rule.maxPaintWear && formattedPrice <= rule.price) {
                                 cartPrice += sale.salePrice;
-                                Logger.addLog("[磨损捡漏]:"+message);
+                                Logger.addLog("[磨损捡漏 "+message);
                                 arr.push(addItemToCart(sale));
                                 matched = true;
                                 break; // 匹配到规则后退出循环
@@ -101,7 +101,7 @@ chrome.runtime.onMessage.addListener(function (message, sender, sendResponse) {
                         let pattern = sale.pattern
                         if (pattern && paintIndexArr.indexOf(pattern) !== -1 && formattedPrice <= paintIndexOrder[sale.marketHashName].price) {
                             cartPrice += sale.salePrice;
-                            Logger.addLog("[模版捡漏]:"+message);
+                            Logger.addLog("[模版捡漏 "+message);
                             arr.push(addItemToCart(sale))
                             continue;
                         }
