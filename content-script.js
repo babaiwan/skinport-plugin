@@ -70,7 +70,7 @@ chrome.runtime.onMessage.addListener(function (message, sender, sendResponse) {
                                 if (profitData > 0 && profit < profitData) {
                                     continue;
                                 }
-                                Logger.addLog(message);
+                                Logger.addLog("[底价捡漏]:"+message);
                                 cartPrice += sale.salePrice;
                                 arr.push(addItemToCart(sale))
                                 continue;
@@ -86,7 +86,7 @@ chrome.runtime.onMessage.addListener(function (message, sender, sendResponse) {
                         for (const rule of paintWearRules) {
                             if (sale.wear > rule.minPaintWear && sale.wear < rule.maxPaintWear && formattedPrice <= rule.price) {
                                 cartPrice += sale.salePrice;
-                                Logger.addLog(message);
+                                Logger.addLog("[磨损捡漏]:"+message);
                                 arr.push(addItemToCart(sale));
                                 matched = true;
                                 break; // 匹配到规则后退出循环
@@ -101,13 +101,13 @@ chrome.runtime.onMessage.addListener(function (message, sender, sendResponse) {
                         let pattern = sale.pattern
                         if (pattern && paintIndexArr.indexOf(pattern) !== -1 && formattedPrice <= paintIndexOrder[sale.marketHashName].price) {
                             cartPrice += sale.salePrice;
-                            Logger.addLog(message);
+                            Logger.addLog("[模版捡漏]:"+message);
                             arr.push(addItemToCart(sale))
                             continue;
                         }
                     }
 
-                    if (purchaseStickerGun && stickerPrice != null && sale.stickers.length != 0 && stickerGunRate != 0){
+                    if (purchaseStickerGun && stickerPrice != null && sale.stickers.length != 0 && stickerGunRate != 0 && sale.marketHashName.indexOf('Souvenir') == -1){
                         message += "[贴纸:"
                         for (sticker of sale.stickers){
                             message += "Sticker | " + sticker.name + ", "
@@ -121,7 +121,7 @@ chrome.runtime.onMessage.addListener(function (message, sender, sendResponse) {
                             message += ",贴纸溢价率:" +  curStickerGunRate * 100 + "%]";
                             if (curStickerGunRate <= stickerGunRate){
                                 cartPrice += sale.salePrice;
-                                Logger.addLog(message);
+                                Logger.addLog("[贴纸枪捡漏]:"+message);
                                 arr.push(addItemToCart(sale));
                                 continue;
                             }
@@ -524,6 +524,7 @@ function showAutoDisappearPopup(message, duration = 3000) {
 }
 
 $(document).ready(function () {
+    console.log('页面初始化')
     if (window.location.host === "skinport.com") {
         // 初始化加载数据
         Promise.all([
