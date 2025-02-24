@@ -559,7 +559,7 @@ $(document).ready(function () {
             getStorageData('profit'),
             getStorageData('stickerIndexData'),
             getStorageData('charmIndexData')
-        ]).then(([savedData, paintWearSavedData, paintIndexSavedData, profitRate, minAddCartPrice, profit,stickerIndexData]) => {
+        ]).then(([savedData, paintWearSavedData, paintIndexSavedData, profitRate, minAddCartPrice, profit,stickerIndexData,charmIndexData]) => {
             buyOrder = savedData
             paintWearOrder = paintWearSavedData
             paintIndexOrder = paintIndexSavedData
