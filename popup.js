@@ -465,13 +465,15 @@ document.addEventListener('DOMContentLoaded', () => {
                 let nameData = res.data.nameData || {}
                 let orderData = res.data.orderData || {}
                 let stickerData = res.data.stickerData || {}
+                let charmData = res.data.charmData || {}
 
                 chrome.storage.local.set({
                     savedData: orderData,
                     cnNameDic: nameData,
                     paintWearSavedData: {},
                     paintIndexSavedData: {},
-                    stickerIndexData:stickerData
+                    stickerIndexData:stickerData,
+                    charmIndexData:charmData
                 });
 
                 displayPage(orderData, {}, {}, currentPage);
@@ -560,8 +562,9 @@ document.addEventListener('DOMContentLoaded', () => {
             getStorageData('cnNameDic'),
             getStorageData('paintWearSavedData'),   // { name1:{minPaintWear:0,maxPaintWear:0.03,price:11}, name2:... }
             getStorageData('paintIndexSavedData'),   // { name1:{paintIndexArr:[879,888],price:25} }
-            getStorageData('stickerIndexData')
-        ]).then(([savedData, cnNameDic, paintWearSavedData, paintIndexSavedData,stickerIndexData]) => {
+            getStorageData('stickerIndexData'),
+            getStorageData('charmIndexData')
+        ]).then(([savedData, cnNameDic, paintWearSavedData, paintIndexSavedData,stickerIndexData,charmIndexData]) => {
             // 确保我们获取到了两个数据
             if (savedData || cnNameDic || paintWearSavedData || paintIndexSavedData || stickerIndexData) {
                 const generalRules = savedData || {};  // 默认空对象以防数据为空
@@ -569,6 +572,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 const paintWearRules = paintWearSavedData || {};  // 默认空对象
                 const paintIndexRules = paintIndexSavedData || {};  // 默认空对象
                 const stickerIndexRules = stickerIndexData || {};
+                const charmIndexRules = charmIndexData || {}
 
                 // 转换为适合 Excel 的格式
                 const generalData = Object.entries(generalRules).map(([name, price]) => ([name, price, engMappingRules[name]]));  // 生成数组而不是对象
@@ -592,11 +596,14 @@ document.addEventListener('DOMContentLoaded', () => {
 
                 const stickerData = Object.entries(stickerIndexRules).map(([name, price]) => ([name, price, engMappingRules[name]]));  // 生成数组而不是对象
 
+                const charmData = Object.entries(charmIndexRules).map(([name, price]) => ([name, price, engMappingRules[name]]));  // 生成数组而不是对象
+
                 // 创建工作表并转化为 Excel 格式，设置 header: false 以避免列头
                 const wsGeneral = XLSX.utils.aoa_to_sheet(generalData);
                 const wsPtWear = XLSX.utils.aoa_to_sheet(paintWearData);
                 const wsPtIndex = XLSX.utils.aoa_to_sheet(paintIndexData);
                 const wsStickerPrice = XLSX.utils.aoa_to_sheet(stickerData);
+                const wsCharmPrice = XLSX.utils.aoa_to_sheet(charmData);
 
                 // 设置列宽 (第一列宽度为 20，第二列宽度为 10)
                 wsGeneral['!cols'] = [
@@ -616,6 +623,10 @@ document.addEventListener('DOMContentLoaded', () => {
                     {wch: 50},  // 第一列宽度设置为 50
                     {wch: 10}   // 第二列宽度设置为 10
                 ];
+                wsCharmPrice['!cols'] = [
+                    {wch: 50},  // 第一列宽度设置为 50
+                    {wch: 10}   // 第二列宽度设置为 10
+                ];
 
                 // 创建工作簿并添加工作表
                 const wb = XLSX.utils.book_new();
@@ -623,6 +634,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 XLSX.utils.book_append_sheet(wb, wsPtWear, "磨损区间");
                 XLSX.utils.book_append_sheet(wb, wsPtIndex, "模板区间");
                 XLSX.utils.book_append_sheet(wb, wsStickerPrice, "贴纸价格");
+                XLSX.utils.book_append_sheet(wb, wsCharmPrice, "挂件价格");
 
                 // 将工作簿导出为二进制 Excel 数据
                 const wbout = XLSX.write(wb, {bookType: "xlsx", type: "binary"});
@@ -675,12 +687,14 @@ document.addEventListener('DOMContentLoaded', () => {
                 const wsPtWear = workbook.Sheets[sheetNames[1]];
                 const wsPtIndex = workbook.Sheets[sheetNames[2]];
                 const wsStickerIndex = workbook.Sheets[sheetNames[3]]
+                const wsCharmIndex = workbook.Sheets[sheetNames[4]]
 
                 // 解析工作表数据
                 const generalData = XLSX.utils.sheet_to_json(wsGeneral, {header: 1, defval: ''});  // 使用 header: 1 解析为二维数组
                 const paintWearData = XLSX.utils.sheet_to_json(wsPtWear, {header: 1, defval: ''});
                 const paintIndexData = XLSX.utils.sheet_to_json(wsPtIndex, {header: 1, defval: ''});
                 const stickerIndexData = XLSX.utils.sheet_to_json(wsStickerIndex, {header: 1, defval: ''});
+                const charmIndexData = XLSX.utils.sheet_to_json(wsCharmIndex, {header: 1, defval: ''});
 
                 // 解析并重构数据
                 const generalRules = generalData.reduce((acc, row) => {
@@ -726,11 +740,21 @@ document.addEventListener('DOMContentLoaded', () => {
                     return acc;
                 }, {});
 
+                const charmPriceRules = charmIndexData.reduce((acc, row) => {
+                    const [name, price] = row;
+                    if (name) {
+                        let finalPrice = price === null? 0 : price;
+                        acc[name] = finalPrice;
+                    }
+                    return acc;
+                }, {});
+
                 chrome.storage.local.set({
                     'savedData': generalRules,
                     'paintWearSavedData': paintWearRules,
                     'paintIndexSavedData': paintIndexRules,
-                    'stickerIndexData':stickerPriceRules
+                    'stickerIndexData':stickerPriceRules,
+                    'charmIndexData':charmPriceRules
                 }, function () {
                     displayPage(generalRules, paintWearRules, paintIndexRules, currentPage);
                     alert('数据已成功导入!');

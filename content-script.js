@@ -7,6 +7,7 @@ let buyOrder = null;
 let paintWearOrder = null;
 let paintIndexOrder = null;
 let stickerPriceData = null;
+let charmPriceData = null;
 let autoBuy = false;
 let buydelayTime = 0;
 let profitRateData = 1
@@ -55,7 +56,6 @@ chrome.runtime.onMessage.addListener(function (message, sender, sendResponse) {
                 let cartPrice = 0;
                 let arr = []
                 for (let sale of message.arr) {
-                    let stickerPrice = 0;
                     let leastBuyerPrice = null;
                     if (buyOrder != null){
                         leastBuyerPrice = buyOrder[sale.marketHashName];
@@ -107,18 +107,20 @@ chrome.runtime.onMessage.addListener(function (message, sender, sendResponse) {
                         }
                     }
 
-                    if (purchaseStickerGun && stickerPrice != null && sale.stickers.length != 0 && stickerGunRate != 0 && sale.marketHashName.indexOf('Souvenir') == -1){
+                    if (purchaseStickerGun && sale.stickers.length != 0 && stickerGunRate != 0 && sale.marketHashName.indexOf('Souvenir') == -1){
+                        let stickerPrice = 0;
                         message += "[贴纸:"
-                        for (sticker of sale.stickers){
+                        for (let sticker of sale.stickers){
                             message += "Sticker | " + sticker.name + ", "
                             stickerPrice += stickerPriceData[`Sticker | ${sticker.name}`] || 0
                         }
-                        message += " 总价:" + stickerPrice.toFixed(2)
+                        message += " 贴纸总价:" + stickerPrice.toFixed(2)
 
                         if (stickerPrice > 0){
                             let curStickerGunRate = Number(((sale.salePrice / 100 - leastBuyerPrice) / stickerPrice).toFixed(2))
-                            // (出售价格-区间底价-挂件价格)÷印花总价
+                            // (出售价格-区间底价)÷印花总价
                             message += ",贴纸溢价率:" +  curStickerGunRate * 100 + "%]";
+                            console.log(message)
                             if (curStickerGunRate <= stickerGunRate){
                                 cartPrice += sale.salePrice;
                                 Logger.addLog("[贴纸枪捡漏]:"+message);
@@ -127,8 +129,31 @@ chrome.runtime.onMessage.addListener(function (message, sender, sendResponse) {
                             }
                         }
                     }
+
+                    if (sale.charms && sale.charms.length > 0){
+                        let charmPrice = 0;
+                        message += "[挂件:"
+                        for (let charm of sale.charms){
+                            message += charm.name_localized + ":" + charm.pattern+  ","
+                            charmPrice += charmPriceData[`Charm | ${charm.name}`] || 0
+                        }
+                        message += " 挂件总价:" + charmPrice.toFixed(2)
+                        if (charmPrice > 0){
+                            let charmRate = Number(((sale.salePrice / 100 - leastBuyerPrice) / charmPrice).toFixed(2))
+                            // (出售价格-区间底价)÷挂件总价
+                            message += ",挂件溢价率:" +  charmRate * 100 + "%]";
+                            console.log(message)
+                            // if (curStickerGunRate <= stickerGunRate){
+                            //     cartPrice += sale.salePrice;
+                            //     Logger.addLog("[贴纸枪捡漏]:"+message);
+                            //     arr.push(addItemToCart(sale));
+                            //     continue;
+                            // }
+                        }
+                    }
                 }
 
+                showAutoDisappearPopup('监听到 ' + message.arr.length + " 件物品上架", 10 * 1000);
                 if (arr.length > 0) {
                     Promise.all(arr).then(responseArr => {
                         // 刷新页面,自动结账
@@ -137,8 +162,6 @@ chrome.runtime.onMessage.addListener(function (message, sender, sendResponse) {
                             window.location.href = "https://skinport.com/zh/cart"
                         }
                     })
-                } else {
-                    showAutoDisappearPopup('监听到 ' + message.arr.length + " 件物品上架", 10 * 1000);
                 }
 
 
@@ -534,7 +557,8 @@ $(document).ready(function () {
             getStorageData('profitRate'),
             getStorageData('minAddCartPrice'),
             getStorageData('profit'),
-            getStorageData('stickerIndexData')
+            getStorageData('stickerIndexData'),
+            getStorageData('charmIndexData')
         ]).then(([savedData, paintWearSavedData, paintIndexSavedData, profitRate, minAddCartPrice, profit,stickerIndexData]) => {
             buyOrder = savedData
             paintWearOrder = paintWearSavedData
@@ -543,6 +567,7 @@ $(document).ready(function () {
             minAddCartPriceData = Number(minAddCartPrice) || 0
             profitData = Number(profit) || 0
             stickerPriceData = stickerIndexData || {}
+            charmPriceData = charmIndexData || {}
         })
 
         reloadCsrfAndCurrency()
