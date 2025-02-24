@@ -119,7 +119,7 @@ chrome.runtime.onMessage.addListener(function (message, sender, sendResponse) {
                         if (stickerPrice > 0){
                             let curStickerGunRate = Number(((sale.salePrice / 100 - leastBuyerPrice) / stickerPrice).toFixed(2))
                             // (出售价格-区间底价)÷印花总价
-                            message += ",贴纸溢价率:" +  (curStickerGunRate * 100).toFixed(2) + "%]";
+                            message += ",贴纸溢价率:" +  Math.floor(curStickerGunRate * 100) + "%]";
                             console.log(message)
                             if (curStickerGunRate <= stickerGunRate){
                                 cartPrice += sale.salePrice;
@@ -141,7 +141,7 @@ chrome.runtime.onMessage.addListener(function (message, sender, sendResponse) {
                         if (charmPrice > 0){
                             let charmRate = Number(((sale.salePrice / 100 - leastBuyerPrice) / charmPrice).toFixed(2))
                             // (出售价格-区间底价)÷挂件总价
-                            message += ",挂件溢价率:" +  (charmRate * 100).toFixed(2) + "%]";
+                            message += ",挂件溢价率:" +  Math.floor(charmRate * 100) + "%]";
                             console.log(message)
                             // if (curStickerGunRate <= stickerGunRate){
                             //     cartPrice += sale.salePrice;
