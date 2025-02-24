@@ -143,12 +143,12 @@ chrome.runtime.onMessage.addListener(function (message, sender, sendResponse) {
                             // (出售价格-区间底价)÷挂件总价
                             message += ",挂件溢价率:" +  Math.floor(charmRate * 100) + "%]";
                             console.log(message)
-                            // if (curStickerGunRate <= stickerGunRate){
-                            //     cartPrice += sale.salePrice;
-                            //     Logger.addLog("[贴纸枪捡漏]:"+message);
-                            //     arr.push(addItemToCart(sale));
-                            //     continue;
-                            // }
+                            if ( sale.salePrice / 100 <= leastBuyerPrice + charmPrice){
+                                cartPrice += sale.salePrice;
+                                Logger.addLog("[挂件枪捡漏]:"+message);
+                                arr.push(addItemToCart(sale));
+                                continue;
+                            }
                         }
                     }
                 }
