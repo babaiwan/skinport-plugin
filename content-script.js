@@ -151,6 +151,20 @@ chrome.runtime.onMessage.addListener(function (message, sender, sendResponse) {
                             }
                         }
                     }
+
+                    if (sale.finish){
+                        let specialFinish = false
+                        // 绿宝石 红宝石 黑宝石
+                        if (sale.marketHashName.indexOf('| Doppler ') != -1 && [415,416,417].indexOf(sale.finish) != -1){
+                            specialFinish = true
+                        }
+                        if (sale.marketHashName.indexOf('| Gamma Doppler ') != -1 && [568].indexOf(sale.finish) != -1){
+                            specialFinish = true
+                        }
+                        if (leastBuyerPrice * 1.2 >= (sale.salePrice / 100) && specialFinish){
+                            Logger.addLog("[宝石刀捡漏]:"+message);
+                        }
+                    }
                 }
 
                 showAutoDisappearPopup('监听到 ' + message.arr.length + " 件物品上架", 10 * 1000);
