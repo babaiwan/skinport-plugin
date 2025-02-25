@@ -145,7 +145,7 @@ chrome.runtime.onMessage.addListener(function (message, sender, sendResponse) {
                             console.log(message)
                             if ( sale.salePrice / 100 <= leastBuyerPrice + charmPrice){
                                 cartPrice += sale.salePrice;
-                                Logger.addLog("[挂件枪捡漏]:"+message);
+                                Logger.addLog("[挂件捡漏 "+message);
                                 arr.push(addItemToCart(sale));
                                 continue;
                             }
@@ -162,7 +162,7 @@ chrome.runtime.onMessage.addListener(function (message, sender, sendResponse) {
                             specialFinish = true
                         }
                         if (leastBuyerPrice * 1.2 >= (sale.salePrice / 100) && specialFinish){
-                            Logger.addLog("[宝石刀捡漏]:"+message);
+                            Logger.addLog("[宝石刀捡漏 "+message);
                         }
                     }
                 }
