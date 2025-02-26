@@ -46,7 +46,7 @@ function getStorageData(keys) {
 
 // 监听来自 background.js 的消息
 chrome.runtime.onMessage.addListener(function (message, sender, sendResponse) {
-    console.log('received from background:'+message.action);
+    console.log('received from background:' + message.action);
     if (message.action) {
         switch (message.action) {
             case "listed":
@@ -58,9 +58,13 @@ chrome.runtime.onMessage.addListener(function (message, sender, sendResponse) {
                 let arr = []
                 for (let sale of message.arr) {
                     let leastBuyerPrice = null;
-                    if (buyOrder != null){
+                    if (buyOrder != null) {
                         leastBuyerPrice = buyOrder[sale.marketHashName];
                     }
+                    if (leastBuyerPrice == null){
+                        continue;
+                    }
+
                     let message = `${getFormattedCurrentTime()} ${formatterGameId(sale.appid)}]: ${sale.marketName}, 价格: ${(sale.salePrice / 100).toFixed(2)} ${sale.currency} ${sale.pattern == null ? '' : ', 图案: ' + sale.pattern} ${sale.wear == null ? '' : ', Wear: ' + (sale.wear).toFixed(5)}  `;
                     message += ",求购底价:" + leastBuyerPrice + " CNY ";
                     let formattedPrice = sale.salePrice / 100
@@ -71,7 +75,7 @@ chrome.runtime.onMessage.addListener(function (message, sender, sendResponse) {
                                 if (profitData > 0 && profit < profitData) {
                                     continue;
                                 }
-                                Logger.addLog("[底价捡漏 "+message);
+                                Logger.addLog("[底价捡漏 " + message);
                                 cartPrice += sale.salePrice;
                                 arr.push(addItemToCart(sale))
                                 continue;
@@ -87,7 +91,7 @@ chrome.runtime.onMessage.addListener(function (message, sender, sendResponse) {
                         for (const rule of paintWearRules) {
                             if (sale.wear > rule.minPaintWear && sale.wear < rule.maxPaintWear && formattedPrice <= rule.price) {
                                 cartPrice += sale.salePrice;
-                                Logger.addLog("[磨损捡漏 "+message);
+                                Logger.addLog("[磨损捡漏 " + message);
                                 arr.push(addItemToCart(sale));
                                 matched = true;
                                 break; // 匹配到规则后退出循环
@@ -102,70 +106,68 @@ chrome.runtime.onMessage.addListener(function (message, sender, sendResponse) {
                         let pattern = sale.pattern
                         if (pattern && paintIndexArr.indexOf(pattern) !== -1 && formattedPrice <= paintIndexOrder[sale.marketHashName].price) {
                             cartPrice += sale.salePrice;
-                            Logger.addLog("[模版捡漏 "+message);
+                            Logger.addLog("[模版捡漏 " + message);
                             arr.push(addItemToCart(sale))
                             continue;
                         }
                     }
 
-                    if (purchaseStickerGun && sale.stickers.length != 0 && stickerGunRate != 0 && sale.marketHashName.indexOf('Souvenir') == -1){
+                    if (paintFinishOrder != null && paintFinishOrder[sale.marketHashName]) {
+                        let paintFinishArr = paintFinishOrder[sale.marketHashName].paintFinishArr
+                        let finishOrderPrice = paintFinishOrder[sale.marketHashName].price
+                        // 绿宝石 红宝石 黑宝石
+                        if (paintFinishArr.indexOf(sale.finish) != -1 && finishOrderPrice >= formattedPrice) {
+                            Logger.addLog("[宝石涂装捡漏 " + message);
+                            arr.push(addItemToCart(sale))
+                            continue;
+                        }
+                    }
+
+                    if (purchaseStickerGun && sale.stickers.length != 0 && stickerGunRate != 0 && sale.marketHashName.indexOf('Souvenir') == -1) {
                         let stickerPrice = 0;
                         message += "[贴纸:"
-                        for (let sticker of sale.stickers){
+                        for (let sticker of sale.stickers) {
                             message += "Sticker | " + sticker.name + ", "
                             stickerPrice += stickerPriceData[`Sticker | ${sticker.name}`] || 0
                         }
                         message += " 贴纸总价:" + stickerPrice.toFixed(2)
 
-                        if (stickerPrice > 0){
+                        if (stickerPrice > 0) {
                             let curStickerGunRate = Number(((sale.salePrice / 100 - leastBuyerPrice) / stickerPrice).toFixed(2))
                             // (出售价格-区间底价)÷印花总价
-                            message += ",贴纸溢价率:" +  Math.floor(curStickerGunRate * 100) + "%]";
+                            message += ",贴纸溢价率:" + Math.floor(curStickerGunRate * 100) + "%]";
                             console.log(message)
-                            if (curStickerGunRate <= stickerGunRate){
+                            if (curStickerGunRate <= stickerGunRate) {
                                 cartPrice += sale.salePrice;
-                                Logger.addLog("[贴纸枪捡漏]:"+message);
+                                Logger.addLog("[贴纸枪捡漏]:" + message);
                                 arr.push(addItemToCart(sale));
                                 continue;
                             }
                         }
                     }
 
-                    if (sale.charms && sale.charms.length > 0){
-                        let charmPrice = 0;
-                        message += "[挂件:"
-                        for (let charm of sale.charms){
-                            message += charm.name_localized + ":" + charm.pattern+  ","
-                            charmPrice += charmPriceData[`Charm | ${charm.name}`] || 0
-                        }
-                        message += " 挂件总价:" + charmPrice.toFixed(2)
-                        if (charmPrice > 0){
-                            let charmRate = Number(((sale.salePrice / 100 - leastBuyerPrice) / charmPrice).toFixed(2))
-                            // (出售价格-区间底价)÷挂件总价
-                            message += ",挂件溢价率:" +  Math.floor(charmRate * 100) + "%]";
-                            console.log(message)
-                            if ( sale.salePrice / 100 <= leastBuyerPrice + charmPrice){
-                                cartPrice += sale.salePrice;
-                                Logger.addLog("[挂件捡漏 "+message);
-                                arr.push(addItemToCart(sale));
-                                continue;
-                            }
-                        }
-                    }
+                    // if (sale.charms && sale.charms.length > 0) {
+                    //     let charmPrice = 0;
+                    //     message += "[挂件:"
+                    //     for (let charm of sale.charms) {
+                    //         message += charm.name_localized + ":" + charm.pattern + ","
+                    //         charmPrice += charmPriceData[`Charm | ${charm.name}`] || 0
+                    //     }
+                    //     message += " 挂件总价:" + charmPrice.toFixed(2)
+                    //     if (charmPrice > 0) {
+                    //         let charmRate = Number(((sale.salePrice / 100 - leastBuyerPrice) / charmPrice).toFixed(2))
+                    //         // (出售价格-区间底价)÷挂件总价
+                    //         message += ",挂件溢价率:" + Math.floor(charmRate * 100) + "%]";
+                    //         console.log(message)
+                    //         if (sale.salePrice / 100 <= leastBuyerPrice + charmPrice) {
+                    //             cartPrice += sale.salePrice;
+                    //             Logger.addLog("[挂件捡漏 " + message);
+                    //             arr.push(addItemToCart(sale));
+                    //             continue;
+                    //         }
+                    //     }
+                    // }
 
-                    if (sale.finish){
-                        let specialFinish = false
-                        // 绿宝石 红宝石 黑宝石
-                        if (sale.marketHashName.indexOf('| Doppler ') != -1 && [415,416,417].indexOf(sale.finish) != -1){
-                            specialFinish = true
-                        }
-                        if (sale.marketHashName.indexOf('| Gamma Doppler ') != -1 && [568].indexOf(sale.finish) != -1){
-                            specialFinish = true
-                        }
-                        if (leastBuyerPrice * 1.2 >= (sale.salePrice / 100) && specialFinish){
-                            Logger.addLog("[宝石刀捡漏 "+message);
-                        }
-                    }
                 }
 
                 showAutoDisappearPopup('监听到 ' + message.arr.length + " 件物品上架", 10 * 1000);
@@ -184,7 +186,7 @@ chrome.runtime.onMessage.addListener(function (message, sender, sendResponse) {
             case "refreshOnTime":
                 // Logger.addLog(`[${getFormattedCurrentTime()}]: ` + "定期检查,未打开market页面,跳转至market页面")
                 console.log('重定向到Market')
-                if (window.location.href != 'https://skinport.com/zh/market?sort=date&order=desc'){
+                if (window.location.href != 'https://skinport.com/zh/market?sort=date&order=desc') {
                     window.location.href = "https://skinport.com/zh/market?sort=date&order=desc";
                 }
                 break;
@@ -405,10 +407,10 @@ function addPaymentObserver() {
     }
 }
 
-function clickLiveButton(){
+function clickLiveButton() {
 // 等待页面完全加载完成
     console.log('click Live Button')
-    setTimeout(_=>{
+    setTimeout(_ => {
         // 查找要点击的按钮
         const targetButton = document.querySelector('button.LiveBtn'); // 替换为实际的按钮选择器
         console.log(targetButton)
@@ -454,7 +456,7 @@ function checkCanSubmit() {
         }
         // 信用卡
         if (fillCvvInput && cardPayButton && paymentMethod === 1 && (ignoreChallenge || passedCloudflare)) {
-            if (!submitVisa){
+            if (!submitVisa) {
                 console.log('提交信用卡支付')
                 submitVisa = true
                 cardPayButton.trigger("click");
@@ -522,7 +524,7 @@ function updateBuyConfig() {
         getStorageData('repeatCheck'),
         getStorageData('purchaseStickerGun'),
         getStorageData('stickerGunRate')
-    ]).then(([ignoreChallenge, enableFeature, delayTime, payMethod, storedVisaInput,repeatCheckInput,purchaseStickerGunInput,stickerGunRateInput]) => {
+    ]).then(([ignoreChallenge, enableFeature, delayTime, payMethod, storedVisaInput, repeatCheckInput, purchaseStickerGunInput, stickerGunRateInput]) => {
         autoBuy = ignoreChallenge || enableFeature
         buydelayTime = delayTime * 1000 || 0
         paymentMethod = payMethod || 0
@@ -575,7 +577,7 @@ $(document).ready(function () {
             getStorageData('profit'),
             getStorageData('stickerIndexData'),
             getStorageData('charmIndexData')
-        ]).then(([savedData, paintWearSavedData, paintIndexSavedData,paintFinishSavedData, profitRate, minAddCartPrice, profit,stickerIndexData,charmIndexData]) => {
+        ]).then(([savedData, paintWearSavedData, paintIndexSavedData, paintFinishSavedData, profitRate, minAddCartPrice, profit, stickerIndexData, charmIndexData]) => {
             buyOrder = savedData
             paintWearOrder = paintWearSavedData
             paintIndexOrder = paintIndexSavedData
@@ -590,7 +592,7 @@ $(document).ready(function () {
         reloadCsrfAndCurrency()
         addPaymentObserver()
         clickLiveButton()
-        
+
         // 调用cart判断是否已登录
         fetch(cartApi).then(response => {
             if (!response.ok) {
@@ -657,7 +659,7 @@ const Logger = {
             const trimmedLogs = newLogs.slice(-MAX_LOGS);
 
             // 写入到 chrome.storage.local
-            await chrome.storage.local.set({ logs: trimmedLogs });
+            await chrome.storage.local.set({logs: trimmedLogs});
 
             console.log("Logs saved:", trimmedLogs.length);
 
@@ -678,7 +680,7 @@ const Logger = {
     // 异步获取所有日志
     async getLogs() {
         return new Promise((resolve, reject) => {
-            chrome.storage.local.get({ logs: [] }, (data) => {
+            chrome.storage.local.get({logs: []}, (data) => {
                 if (chrome.runtime.lastError) {
                     return reject(chrome.runtime.lastError);
                 }
@@ -690,7 +692,7 @@ const Logger = {
     // 清空日志
     async clearLogs() {
         return new Promise((resolve, reject) => {
-            chrome.storage.local.set({ logs: [] }, () => {
+            chrome.storage.local.set({logs: []}, () => {
                 if (chrome.runtime.lastError) {
                     return reject(chrome.runtime.lastError);
                 }
