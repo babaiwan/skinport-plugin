@@ -6,6 +6,7 @@ let _csrf = null;
 let buyOrder = null;
 let paintWearOrder = null;
 let paintIndexOrder = null;
+let paintFinishOrder = null;
 let stickerPriceData = null;
 let charmPriceData = null;
 let autoBuy = false;
@@ -567,16 +568,18 @@ $(document).ready(function () {
         Promise.all([
             getStorageData('savedData'),            // { name1: price1 , name2:...}
             getStorageData('paintWearSavedData'),   // { name1:{minPaintWear:0,maxPaintWear:0.03,price:11}, name2:... }
-            getStorageData('paintIndexSavedData'),   // { name1:{paintIndexArr:[879,888],price:25} }
+            getStorageData('paintIndexSavedData'),   // { name1:[{paintIndexArr:[879,888],price:25}] }
+            getStorageData('paintFinishSavedData'),
             getStorageData('profitRate'),
             getStorageData('minAddCartPrice'),
             getStorageData('profit'),
             getStorageData('stickerIndexData'),
             getStorageData('charmIndexData')
-        ]).then(([savedData, paintWearSavedData, paintIndexSavedData, profitRate, minAddCartPrice, profit,stickerIndexData,charmIndexData]) => {
+        ]).then(([savedData, paintWearSavedData, paintIndexSavedData,paintFinishSavedData, profitRate, minAddCartPrice, profit,stickerIndexData,charmIndexData]) => {
             buyOrder = savedData
             paintWearOrder = paintWearSavedData
             paintIndexOrder = paintIndexSavedData
+            paintFinishOrder = paintFinishSavedData
             profitRateData = Number(profitRate) || 1
             minAddCartPriceData = Number(minAddCartPrice) || 0
             profitData = Number(profit) || 0

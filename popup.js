@@ -93,11 +93,12 @@ document.addEventListener('DOMContentLoaded', () => {
     Promise.all([
         getStorageData('savedData'),            // { name1: price1 , name2:...}
         getStorageData('paintWearSavedData'),   // { name1:{minPaintWear:0,maxPaintWear:0.03,price:11}, name2:... }
-        getStorageData('paintIndexSavedData')   // { name1:{paintIndexArr:[879,888],price:25} }
-    ]).then(([savedData, paintWearSavedData, paintIndexSavedData]) => {
-        if (savedData && paintWearSavedData && paintIndexSavedData) {
-            displayPage(savedData || {}, paintWearSavedData || {}, paintIndexSavedData || {}, currentPage);
-            addPaginationControls(savedData || {}, paintWearSavedData || {}, paintIndexSavedData || {});
+        getStorageData('paintIndexSavedData'),   // { name1:{paintIndexArr:[879,888],price:25} }
+        getStorageData('paintFinishSavedData')
+    ]).then(([savedData, paintWearSavedData, paintIndexSavedData, paintFinishSavedData]) => {
+        if (savedData && paintWearSavedData && paintIndexSavedData && paintFinishSavedData) {
+            displayPage(savedData || {}, paintWearSavedData || {}, paintIndexSavedData || {}, paintFinishSavedData || {}, currentPage);
+            addPaginationControls(savedData || {}, paintWearSavedData || {}, paintIndexSavedData || {}, paintFinishSavedData || {});
         }
     })
 
@@ -241,7 +242,7 @@ document.addEventListener('DOMContentLoaded', () => {
             // 将选中的支付方式存储到 chrome.storage.local
             let value = selectedMethod === '支付宝' ? 0 : 1
             document.getElementById('VisaInput').disabled = (selectedMethod === '支付宝')
-            chrome.storage.local.set({ paymentMethod: value });
+            chrome.storage.local.set({paymentMethod: value});
 
             chrome.tabs.query({}, function (tabs) {
                 if (tabs.length === 0) {
@@ -391,8 +392,9 @@ document.addEventListener('DOMContentLoaded', () => {
         Promise.all([
             getStorageData('savedData'),            // { name1: price1 , name2:...}
             getStorageData('paintWearSavedData'),   // { name1:{minPaintWear:0,maxPaintWear:0.03,price:11}, name2:... }
-            getStorageData('paintIndexSavedData')   // { name1:{paintIndexArr:[879,888],price:25} }
-        ]).then(([savedData, paintWearSavedData, paintIndexSavedData]) => {
+            getStorageData('paintIndexSavedData'),   // { name1:{paintIndexArr:[879,888],price:25} }
+            getStorageData('paintFinishSavedData')
+        ]).then(([savedData, paintWearSavedData, paintIndexSavedData, paintFinishSavedData]) => {
             // 确保我们获取到了两个数据
             if (searchTerm) {
                 const filteredData = Object.entries(savedData).filter(([key, value]) => {
@@ -406,16 +408,21 @@ document.addEventListener('DOMContentLoaded', () => {
                 });
                 const filteredDataMap1 = Object.fromEntries(filteredData1); // 转回对象格式
 
-
                 const filteredData2 = Object.entries(paintIndexSavedData).filter(([key, value]) => {
                     return key.toLowerCase().includes(searchTerm); // 根据键进行搜索（忽略大小写）
                 });
                 const filteredDataMap2 = Object.fromEntries(filteredData2); // 转回对象格式
-                displayPage(filteredDataMap, filteredDataMap1, filteredDataMap2, 1); // 显示第一页的结果
-                addPaginationControls(filteredDataMap, filteredDataMap1, filteredDataMap2); // 更新分页
+
+                const filteredData3 = Object.entries(paintFinishSavedData).filter(([key, value]) => {
+                    return key.toLowerCase().includes(searchTerm); // 根据键进行搜索（忽略大小写）
+                });
+                const filteredDataMap3 = Object.fromEntries(filteredData3); // 转回对象格式
+
+                displayPage(filteredDataMap, filteredDataMap1, filteredDataMap2, filteredDataMap3, 1); // 显示第一页的结果
+                addPaginationControls(filteredDataMap, filteredDataMap1, filteredDataMap2, filteredDataMap3); // 更新分页
             } else {
-                displayPage(savedData, paintWearSavedData || {}, paintIndexSavedData || {}, 1); // 如果搜索框为空，则显示所有数据
-                addPaginationControls(savedData, paintWearSavedData || {}, paintIndexSavedData || {});
+                displayPage(savedData, paintWearSavedData || {}, paintIndexSavedData || {}, paintFinishSavedData || {}, 1); // 如果搜索框为空，则显示所有数据
+                addPaginationControls(savedData, paintWearSavedData || {}, paintIndexSavedData || {}, paintFinishSavedData || {});
             }
         })
     });
@@ -466,18 +473,22 @@ document.addEventListener('DOMContentLoaded', () => {
                 let orderData = res.data.orderData || {}
                 let stickerData = res.data.stickerData || {}
                 let charmData = res.data.charmData || {}
+                let paintWearSavedData = res.data.paintWearSavedData || {}
+                let paintIndexSavedData = res.data.paintIndexSavedData || {}
+                let paintFinishSavedData = res.data.paintFinishSavedData || {}
 
                 chrome.storage.local.set({
                     savedData: orderData,
                     cnNameDic: nameData,
-                    paintWearSavedData: {},
-                    paintIndexSavedData: {},
-                    stickerIndexData:stickerData,
-                    charmIndexData:charmData
+                    paintWearSavedData: paintWearSavedData,
+                    paintIndexSavedData: paintIndexSavedData,
+                    paintFinishSavedData: paintFinishSavedData,
+                    stickerIndexData: stickerData,
+                    charmIndexData: charmData
                 });
 
-                displayPage(orderData, {}, {}, currentPage);
-                addPaginationControls(orderData, {}, {});
+                displayPage(orderData, paintWearSavedData, paintIndexSavedData, paintFinishSavedData, currentPage);
+                addPaginationControls(orderData, {}, {}, {});
 
                 chrome.tabs.query({}, (tabs) => {
                     const targetUrl = 'https://skinport.com/zh/market?sort=date&order=desc';  // 设置重定向的目标 URL
@@ -499,12 +510,13 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     }
 
-    function displayPage(generalData, paintWearData, paintIndexData, page) {
+    function displayPage(generalData, paintWearData, paintIndexData, paintFinishData, page) {
         settingsTable.innerHTML = ''; // 清空当前表格
         const entries = new Set([
             ...Object.keys(generalData),
             ...Object.keys(paintWearData),
-            ...Object.keys(paintIndexData)
+            ...Object.keys(paintIndexData),
+            ...Object.keys(paintFinishData)
         ]); // 获取所有 unique 的 key
 
         const start = (page - 1) * pageSize;
@@ -526,10 +538,17 @@ document.addEventListener('DOMContentLoaded', () => {
 
             // 处理模板规则
             let paintIndexRule = '无';
-            if (paintIndexData[name]) {
-                if (paintIndexData[name].paintIndexArr) {
-                    paintIndexRule = `${paintIndexData[name].paintIndexArr.join(', ')} (￥${paintIndexData[name].price})`;
-                }
+            if (paintIndexData[name] && paintIndexData[name].length > 0) {
+                paintIndexRule = paintIndexData[name]
+                    .map(({paintIndexArr, price}) => `${paintIndexArr} (￥${price})`)
+                    .join('<br>'); // 使用换行展示多条规则
+            }
+
+            let paintFinishRule = '无';
+            if (paintFinishData[name] && paintFinishData[name].length > 0) {
+                paintFinishRule = paintFinishData[name]
+                    .map(({paintFinishArr, price}) => `${paintFinishArr} (￥${price})`)
+                    .join('<br>'); // 使用换行展示多条规则
             }
 
             // 填充行数据
@@ -538,6 +557,7 @@ document.addEventListener('DOMContentLoaded', () => {
             <td class="generalRule">${generalRule}</td>
             <td class="paintWearRule">${paintWearRule}</td>
             <td class="paintIndexRule">${paintIndexRule}</td>
+            <td class="paintFinishRule">${paintFinishRule}</td>
         `;
 
             settingsTable.appendChild(row);
@@ -562,15 +582,17 @@ document.addEventListener('DOMContentLoaded', () => {
             getStorageData('cnNameDic'),
             getStorageData('paintWearSavedData'),   // { name1:{minPaintWear:0,maxPaintWear:0.03,price:11}, name2:... }
             getStorageData('paintIndexSavedData'),   // { name1:{paintIndexArr:[879,888],price:25} }
+            getStorageData('paintFinishSavedData'),
             getStorageData('stickerIndexData'),
             getStorageData('charmIndexData')
-        ]).then(([savedData, cnNameDic, paintWearSavedData, paintIndexSavedData,stickerIndexData,charmIndexData]) => {
+        ]).then(([savedData, cnNameDic, paintWearSavedData, paintIndexSavedData, paintFinishSavedData, stickerIndexData, charmIndexData]) => {
             // 确保我们获取到了两个数据
             if (savedData || cnNameDic || paintWearSavedData || paintIndexSavedData || stickerIndexData) {
                 const generalRules = savedData || {};  // 默认空对象以防数据为空
                 const engMappingRules = cnNameDic || {}
                 const paintWearRules = paintWearSavedData || {};  // 默认空对象
                 const paintIndexRules = paintIndexSavedData || {};  // 默认空对象
+                const paintFinishRules = paintFinishSavedData || {};
                 const stickerIndexRules = stickerIndexData || {};
                 const charmIndexRules = charmIndexData || {}
 
@@ -587,12 +609,37 @@ document.addEventListener('DOMContentLoaded', () => {
                                       }) => [name, minPaintWear, maxPaintWear, price]);
                 });
 
-                // 处理第三个 sheet (模板规则)，将 paintIndexArr 中的每个索引与 name 和 price 配对
-                const paintIndexData = Object.entries(paintIndexRules).map(([name, {paintIndexArr, price}]) => {
-                    // 将 paintIndexArr 转换为逗号分隔的字符串
-                    const paintIndexStr = paintIndexArr.join(',');
-                    return [name, paintIndexStr, price];
-                });
+                // {
+                // engName1:  [
+                //      {paintIndexArr:[],price},
+                //      {paintIndexArr:[],price}
+                //  ],
+                // engName2: ...
+                // }
+                // 遍历数据对象
+                const paintIndexData = []
+                for (const engName in paintIndexRules) {
+                    if (paintIndexRules.hasOwnProperty(engName)) {
+                        for (const rule of paintIndexRules[engName]) {
+                            const paintIndexStr = rule.paintIndexArr.join(',');
+                            const price = rule.price
+                            // 组合成目标格式并添加到结果数组
+                            paintIndexData.push([engName, paintIndexStr, price]);
+                        }
+                    }
+                }
+
+                const paintFinishData = []
+                for (const engName in paintFinishRules) {
+                    if (paintFinishRules.hasOwnProperty(engName)) {
+                        for (const rule of paintFinishRules[engName]) {
+                            const paintFinishStr = rule.paintFinishArr.join(',');
+                            const price = rule.price
+                            // 组合成目标格式并添加到结果数组
+                            paintFinishData.push([engName, paintFinishStr, price]);
+                        }
+                    }
+                }
 
                 const stickerData = Object.entries(stickerIndexRules).map(([name, price]) => ([name, price, engMappingRules[name]]));  // 生成数组而不是对象
 
@@ -602,6 +649,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 const wsGeneral = XLSX.utils.aoa_to_sheet(generalData);
                 const wsPtWear = XLSX.utils.aoa_to_sheet(paintWearData);
                 const wsPtIndex = XLSX.utils.aoa_to_sheet(paintIndexData);
+                const wsPtFinish = XLSX.utils.aoa_to_sheet(paintFinishData)
                 const wsStickerPrice = XLSX.utils.aoa_to_sheet(stickerData);
                 const wsCharmPrice = XLSX.utils.aoa_to_sheet(charmData);
 
@@ -619,6 +667,10 @@ document.addEventListener('DOMContentLoaded', () => {
                     {wch: 50},  // 第一列宽度设置为 50
                     {wch: 10}   // 第二列宽度设置为 10
                 ];
+                wsPtFinish['!cols'] = [
+                    {wch: 50},  // 第一列宽度设置为 50
+                    {wch: 10}   // 第二列宽度设置为 10
+                ];
                 wsStickerPrice['!cols'] = [
                     {wch: 50},  // 第一列宽度设置为 50
                     {wch: 10}   // 第二列宽度设置为 10
@@ -630,9 +682,10 @@ document.addEventListener('DOMContentLoaded', () => {
 
                 // 创建工作簿并添加工作表
                 const wb = XLSX.utils.book_new();
-                XLSX.utils.book_append_sheet(wb, wsGeneral, "告警价格");
-                XLSX.utils.book_append_sheet(wb, wsPtWear, "磨损区间");
-                XLSX.utils.book_append_sheet(wb, wsPtIndex, "模板区间");
+                XLSX.utils.book_append_sheet(wb, wsGeneral, "设置求购价格");
+                XLSX.utils.book_append_sheet(wb, wsPtWear, "特殊磨损");
+                XLSX.utils.book_append_sheet(wb, wsPtIndex, "特殊模板");
+                XLSX.utils.book_append_sheet(wb, wsPtFinish, "宝石刀");
                 XLSX.utils.book_append_sheet(wb, wsStickerPrice, "贴纸价格");
                 XLSX.utils.book_append_sheet(wb, wsCharmPrice, "挂件价格");
 
@@ -686,13 +739,15 @@ document.addEventListener('DOMContentLoaded', () => {
                 const wsGeneral = workbook.Sheets[sheetNames[0]];
                 const wsPtWear = workbook.Sheets[sheetNames[1]];
                 const wsPtIndex = workbook.Sheets[sheetNames[2]];
-                const wsStickerIndex = workbook.Sheets[sheetNames[3]]
-                const wsCharmIndex = workbook.Sheets[sheetNames[4]]
+                const wsPtFinish = workbook.Sheets[sheetNames[3]];
+                const wsStickerIndex = workbook.Sheets[sheetNames[4]]
+                const wsCharmIndex = workbook.Sheets[sheetNames[5]]
 
                 // 解析工作表数据
                 const generalData = XLSX.utils.sheet_to_json(wsGeneral, {header: 1, defval: ''});  // 使用 header: 1 解析为二维数组
                 const paintWearData = XLSX.utils.sheet_to_json(wsPtWear, {header: 1, defval: ''});
                 const paintIndexData = XLSX.utils.sheet_to_json(wsPtIndex, {header: 1, defval: ''});
+                const paintFinishData = XLSX.utils.sheet_to_json(wsPtIndex, {header: 1, defval: ''});
                 const stickerIndexData = XLSX.utils.sheet_to_json(wsStickerIndex, {header: 1, defval: ''});
                 const charmIndexData = XLSX.utils.sheet_to_json(wsCharmIndex, {header: 1, defval: ''});
 
@@ -708,25 +763,38 @@ document.addEventListener('DOMContentLoaded', () => {
 
                 const paintWearRules = paintWearData.reduce((acc, row) => {
                     const [name, minPaintWear, maxPaintWear, price] = row;
-                    if (name && maxPaintWear!== undefined) {
-                        const finalPrice = price === null? 0 : price;
+                    if (name && maxPaintWear !== undefined) {
+                        const finalPrice = price === null ? 0 : price;
                         if (!acc[name]) {
                             acc[name] = [];
                         }
-                        acc[name].push({ minPaintWear, maxPaintWear, price: finalPrice });
+                        acc[name].push({minPaintWear, maxPaintWear, price: finalPrice});
                     }
                     return acc;
                 }, {});
 
                 const paintIndexRules = paintIndexData.reduce((acc, row) => {
                     const [name, paintIndexStr, price] = row;
-                    if (name && paintIndexStr!== undefined) {
-                        const finalPrice = price === null? 0 : price;
+                    if (name && paintIndexStr !== undefined) {
+                        const finalPrice = price === null ? 0 : price;
                         let paintIndexArr;
                         paintIndexArr = String(paintIndexStr)
                             .split(',')
                             .map(index => parseInt(index.trim(), 10));
-                        acc[name] = { paintIndexArr, price: finalPrice };
+                        acc[name] = {paintIndexArr, price: finalPrice};
+                    }
+                    return acc;
+                }, {});
+
+                const paintFinishRules = paintFinishData.reduce((acc, row) => {
+                    const [name, paintFinishStr, price] = row;
+                    if (name && paintFinishStr !== undefined) {
+                        const finalPrice = price === null ? 0 : price;
+                        let paintFinishArr;
+                        paintFinishArr = String(paintFinishStr)
+                            .split(',')
+                            .map(index => parseInt(index.trim(), 10));
+                        acc[name] = {paintFinishArr, price: finalPrice};
                     }
                     return acc;
                 }, {});
@@ -734,7 +802,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 const stickerPriceRules = stickerIndexData.reduce((acc, row) => {
                     const [name, price] = row;
                     if (name) {
-                        let finalPrice = price === null? 0 : price;
+                        let finalPrice = price === null ? 0 : price;
                         acc[name] = finalPrice;
                     }
                     return acc;
@@ -743,7 +811,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 const charmPriceRules = charmIndexData.reduce((acc, row) => {
                     const [name, price] = row;
                     if (name) {
-                        let finalPrice = price === null? 0 : price;
+                        let finalPrice = price === null ? 0 : price;
                         acc[name] = finalPrice;
                     }
                     return acc;
@@ -753,10 +821,11 @@ document.addEventListener('DOMContentLoaded', () => {
                     'savedData': generalRules,
                     'paintWearSavedData': paintWearRules,
                     'paintIndexSavedData': paintIndexRules,
-                    'stickerIndexData':stickerPriceRules,
-                    'charmIndexData':charmPriceRules
+                    'paintFinishSavedData': paintFinishRules,
+                    'stickerIndexData': stickerPriceRules,
+                    'charmIndexData': charmPriceRules
                 }, function () {
-                    displayPage(generalRules, paintWearRules, paintIndexRules, currentPage);
+                    displayPage(generalRules, paintWearRules, paintIndexRules, paintFinishRules, currentPage);
                     alert('数据已成功导入!');
                     // 重新加载页面
                     chrome.tabs.query({}, (tabs) => {
@@ -776,11 +845,12 @@ document.addEventListener('DOMContentLoaded', () => {
         input.click();  // 模拟点击 input 让用户选择文件
     }
 
-    function addPaginationControls(generalData, paintWearData, paintIndexData) {
+    function addPaginationControls(generalData, paintWearData, paintIndexData, paintFinishData) {
         const entries = new Set([
             ...Object.keys(generalData),
             ...Object.keys(paintWearData),
-            ...Object.keys(paintIndexData)
+            ...Object.keys(paintIndexData),
+            ...Object.keys(paintFinishData)
         ]);
         const totalPages = Math.ceil([...entries].length / pageSize); // 基于通用规则的数量
 
@@ -794,8 +864,8 @@ document.addEventListener('DOMContentLoaded', () => {
         prevButton.addEventListener('click', () => {
             if (currentPage > 1) {
                 currentPage--;
-                displayPage(generalData, paintWearData, paintIndexData, currentPage);
-                updatePaginationControls(generalData, paintWearData, paintIndexData);
+                displayPage(generalData, paintWearData, paintIndexData, paintFinishData, currentPage);
+                updatePaginationControls(generalData, paintWearData, paintIndexData, paintFinishData);
             }
         });
         paginationContainer.appendChild(prevButton);
@@ -809,8 +879,8 @@ document.addEventListener('DOMContentLoaded', () => {
             button.className = i === currentPage ? 'active' : '';
             button.addEventListener('click', () => {
                 currentPage = i;
-                displayPage(generalData, paintWearData, paintIndexData, currentPage);
-                updatePaginationControls(generalData, paintWearData, paintIndexData);
+                displayPage(generalData, paintWearData, paintIndexData, paintFinishData, currentPage);
+                updatePaginationControls(generalData, paintWearData, paintIndexData, paintFinishData);
             });
             paginationContainer.appendChild(button);
         }
@@ -821,8 +891,8 @@ document.addEventListener('DOMContentLoaded', () => {
         nextButton.addEventListener('click', () => {
             if (currentPage < totalPages) {
                 currentPage++;
-                displayPage(generalData, paintWearData, paintIndexData, currentPage);
-                updatePaginationControls(generalData, paintWearData, paintIndexData);
+                displayPage(generalData, paintWearData, paintIndexData, paintFinishData, currentPage);
+                updatePaginationControls(generalData, paintWearData, paintIndexData, paintFinishData);
             }
         });
         paginationContainer.appendChild(nextButton);
@@ -831,8 +901,8 @@ document.addEventListener('DOMContentLoaded', () => {
         pageContainer.appendChild(paginationContainer);
     }
 
-    function updatePaginationControls(generalData, paintWearData, paintIndexData) {
-        addPaginationControls(generalData, paintWearData, paintIndexData);
+    function updatePaginationControls(generalData, paintWearData, paintIndexData, paintFinishData) {
+        addPaginationControls(generalData, paintWearData, paintIndexData, paintFinishData);
     }
 
 
