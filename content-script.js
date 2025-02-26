@@ -146,27 +146,27 @@ chrome.runtime.onMessage.addListener(function (message, sender, sendResponse) {
                         }
                     }
 
-                    // if (sale.charms && sale.charms.length > 0) {
-                    //     let charmPrice = 0;
-                    //     message += "[挂件:"
-                    //     for (let charm of sale.charms) {
-                    //         message += charm.name_localized + ":" + charm.pattern + ","
-                    //         charmPrice += charmPriceData[`Charm | ${charm.name}`] || 0
-                    //     }
-                    //     message += " 挂件总价:" + charmPrice.toFixed(2)
-                    //     if (charmPrice > 0) {
-                    //         let charmRate = Number(((sale.salePrice / 100 - leastBuyerPrice) / charmPrice).toFixed(2))
-                    //         // (出售价格-区间底价)÷挂件总价
-                    //         message += ",挂件溢价率:" + Math.floor(charmRate * 100) + "%]";
-                    //         console.log(message)
-                    //         if (sale.salePrice / 100 <= leastBuyerPrice + charmPrice) {
-                    //             cartPrice += sale.salePrice;
-                    //             Logger.addLog("[挂件捡漏 " + message);
-                    //             arr.push(addItemToCart(sale));
-                    //             continue;
-                    //         }
-                    //     }
-                    // }
+                    if (sale.charms && sale.charms.length > 0) {
+                        let charmPrice = 0;
+                        message += "[挂件:"
+                        for (let charm of sale.charms) {
+                            message += charm.name_localized + ":" + charm.pattern + ","
+                            charmPrice += charmPriceData[`Charm | ${charm.name}`] || 0
+                        }
+                        message += " 挂件总价:" + charmPrice.toFixed(2)
+                        if (charmPrice > 0) {
+                            let charmRate = Number(((sale.salePrice / 100 - leastBuyerPrice) / charmPrice).toFixed(2))
+                            // (出售价格-区间底价)÷挂件总价
+                            message += ",挂件溢价率:" + Math.floor(charmRate * 100) + "%]";
+                            console.log(message)
+                            if (sale.salePrice / 100 <= leastBuyerPrice + charmPrice && charmRate <= 0.5) {
+                                cartPrice += sale.salePrice;
+                                Logger.addLog("[挂件捡漏 " + message);
+                                arr.push(addItemToCart(sale));
+                                continue;
+                            }
+                        }
+                    }
 
                 }
 
