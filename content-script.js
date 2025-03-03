@@ -100,7 +100,7 @@ chrome.runtime.onMessage.addListener(function (message, sender, sendResponse) {
                     }
 
                     if (paintIndexOrder != null && paintIndexOrder[sale.marketHashName]) {
-                        let paintIndexArr = paintIndexOrder[sale.marketHashName].paintIndexArr
+                        let paintIndexArr = paintIndexOrder[sale.marketHashName].paintIndexArr || []
                         let pattern = sale.pattern
                         if (pattern && paintIndexArr.indexOf(pattern) !== -1 && formattedPrice <= paintIndexOrder[sale.marketHashName].price) {
                             cartPrice += sale.salePrice;
@@ -111,7 +111,7 @@ chrome.runtime.onMessage.addListener(function (message, sender, sendResponse) {
                     }
 
                     if (paintFinishOrder != null && paintFinishOrder[sale.marketHashName]) {
-                        let paintFinishArr = paintFinishOrder[sale.marketHashName].paintFinishArr
+                        let paintFinishArr = paintFinishOrder[sale.marketHashName].paintFinishArr || []
                         let finishOrderPrice = paintFinishOrder[sale.marketHashName].price
                         // 绿宝石 红宝石 黑宝石
                         if (paintFinishArr.indexOf(sale.finish) != -1 && finishOrderPrice >= formattedPrice) {
