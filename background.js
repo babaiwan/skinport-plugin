@@ -340,13 +340,20 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
                 target: {tabId: sender.tab.id, allFrames: true},
                 func: fillCvvField,
                 args: [ message.value ] // pass "000" as CVV  ["000"]
-            }, (injectionResult) => {
+            }, (injectionResults) => {
                 // 执行完脚本后，将结果通过 sendResponse 返回给 content.js
-                console.log(injectionResult)
-                if (injectionResult && injectionResult[0]?.result) {
+                console.log(injectionResults)
+                let injectSuccess = false
+                for (let injectionResult of injectionResults){
+                    if (injectionResult.result) {
+                        injectSuccess = true
+                        break
+                    }
+                }
+                if (injectSuccess){
                     sendResponse({success: true, message: 'CVV filled successfully'});
-                } else {
-                    sendResponse({success: false, message: 'Failed to fill CVV'});
+                }else{
+                    sendResponse({success: false, message: 'Fail to fill CVV'});
                 }
             });
             return true;  // 表示我们需要异步响应)

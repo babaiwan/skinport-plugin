@@ -452,20 +452,25 @@ function checkCanSubmit() {
                 }
             }
         }
+
         // 信用卡
-        if (cardPayButton && paymentMethod === 1 && (ignoreChallenge || passedCloudflare)) {
-            if (!fillCvvInput){
-                if (iframe){
-                    // 尝试填充cvv
-                    fillCvvCode()
+        if (!submitVisa && cardPayButton && paymentMethod === 1) {
+            if ((ignoreChallenge || passedCloudflare)){
+                if (ignoreChallenge){
+                    if (!timeoutTriggered) {    // 延时下单
+                        timeoutTriggered = true;
+                        setTimeout(() => {
+                            cardPayButton.click();
+                            submitVisa = true
+                            timeoutTriggered = false;
+                        }, buydelayTime);
+                    }
                 }else{
-                    console.log('node_iframe未找到')
-                }
-            }else{
-                if (!submitVisa) {
-                    console.log('提交信用卡支付')
-                    submitVisa = true
-                    cardPayButton.trigger("click");
+                    if (passedCloudflare){
+                        console.log('提交信用卡支付');
+                        cardPayButton.click();
+                        submitVisa = true
+                    }
                 }
             }
         }
