@@ -453,11 +453,20 @@ function checkCanSubmit() {
             }
         }
         // 信用卡
-        if (fillCvvInput && cardPayButton && paymentMethod === 1 && (ignoreChallenge || passedCloudflare)) {
-            if (!submitVisa) {
-                console.log('提交信用卡支付')
-                submitVisa = true
-                cardPayButton.trigger("click");
+        if (cardPayButton && paymentMethod === 1 && (ignoreChallenge || passedCloudflare)) {
+            if (!fillCvvInput){
+                if (iframe){
+                    // 尝试填充cvv
+                    fillCvvCode()
+                }else{
+                    console.log('node_iframe未找到')
+                }
+            }else{
+                if (!submitVisa) {
+                    console.log('提交信用卡支付')
+                    submitVisa = true
+                    cardPayButton.trigger("click");
+                }
             }
         }
     }
