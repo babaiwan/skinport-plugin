@@ -31,6 +31,7 @@ var submitVisa = false  // 是否提交了Visa支付
 var visaInput = "000"
 var purchaseStickerGun = false
 var stickerGunRate = 0.01
+var charmRate = 0.5
 
 function getStorageData(keys) {
     return new Promise((resolve, reject) => {
@@ -60,9 +61,6 @@ chrome.runtime.onMessage.addListener(function (message, sender, sendResponse) {
                     let leastBuyerPrice = null;
                     if (buyOrder != null) {
                         leastBuyerPrice = buyOrder[sale.marketHashName];
-                    }
-                    if (leastBuyerPrice == null){
-                        continue;
                     }
 
                     let message = `${getFormattedCurrentTime()} ${formatterGameId(sale.appid)}]: ${sale.marketName}, 价格: ${(sale.salePrice / 100).toFixed(2)} ${sale.currency} ${sale.pattern == null ? '' : ', 图案: ' + sale.pattern} ${sale.wear == null ? '' : ', Wear: ' + (sale.wear).toFixed(5)}  `;
@@ -155,11 +153,11 @@ chrome.runtime.onMessage.addListener(function (message, sender, sendResponse) {
                         }
                         message += " 挂件总价:" + charmPrice.toFixed(2)
                         if (charmPrice > 0) {
-                            let charmRate = Number(((sale.salePrice / 100 - leastBuyerPrice) / charmPrice).toFixed(2))
+                            let curCharmRate = Number(((sale.salePrice / 100 - leastBuyerPrice) / charmPrice).toFixed(2))
                             // (出售价格-区间底价)÷挂件总价
-                            message += ",挂件溢价率:" + Math.floor(charmRate * 100) + "%]";
+                            message += ",挂件溢价率:" + Math.floor(curCharmRate * 100) + "%]";
                             console.log(message)
-                            if (sale.salePrice / 100 <= leastBuyerPrice + charmPrice && charmRate <= 0.5) {
+                            if (sale.salePrice / 100 <= leastBuyerPrice + charmPrice && curCharmRate <= charmRate) {
                                 cartPrice += sale.salePrice;
                                 Logger.addLog("[挂件捡漏 " + message);
                                 arr.push(addItemToCart(sale));
@@ -523,8 +521,9 @@ function updateBuyConfig() {
         getStorageData('visaInput'),
         getStorageData('repeatCheck'),
         getStorageData('purchaseStickerGun'),
-        getStorageData('stickerGunRate')
-    ]).then(([ignoreChallenge, enableFeature, delayTime, payMethod, storedVisaInput, repeatCheckInput, purchaseStickerGunInput, stickerGunRateInput]) => {
+        getStorageData('stickerGunRate'),
+        getStorageData('charmRate')
+    ]).then(([ignoreChallenge, enableFeature, delayTime, payMethod, storedVisaInput, repeatCheckInput, purchaseStickerGunInput, stickerGunRateInput, charmRateInput]) => {
         autoBuy = ignoreChallenge || enableFeature
         buydelayTime = delayTime * 1000 || 0
         paymentMethod = payMethod || 0
@@ -532,6 +531,7 @@ function updateBuyConfig() {
         repeatCheck = repeatCheckInput || false
         purchaseStickerGun = purchaseStickerGunInput || false
         stickerGunRate = stickerGunRateInput || 0.01
+        charmRate = charmRateInput || 0.5
     })
 }
 

@@ -174,6 +174,10 @@ document.addEventListener('DOMContentLoaded', () => {
         document.getElementById('stickerGunRate').value = data.stickerGunRate || 0.01
     });
 
+    chrome.storage.local.get('charmRate', (data) => {
+        document.getElementById('charmRate').value = data.charmRate || 0.5
+    });
+
     //
     enableFeatureCheckbox.addEventListener('change', (event) => {
         const enableFeature = event.target.checked;
@@ -276,6 +280,21 @@ document.addEventListener('DOMContentLoaded', () => {
     document.getElementById('stickerGunRate').addEventListener('change', (event) => {
         const stickerGunRate = event.target.value;
         chrome.storage.local.set({stickerGunRate: stickerGunRate});
+        chrome.tabs.query({}, function (tabs) {
+            if (tabs.length === 0) {
+                console.log("No tabs found.");
+                return;
+            }
+
+            tabs.forEach((tab) => {
+                chrome.tabs.sendMessage(tab.id, {'action': 'updateBuyConfig'});
+            });
+        });
+    });
+
+    document.getElementById('charmRate').addEventListener('change', (event) => {
+        const charmRate = event.target.value;
+        chrome.storage.local.set({charmRate: charmRate});
         chrome.tabs.query({}, function (tabs) {
             if (tabs.length === 0) {
                 console.log("No tabs found.");
