@@ -16,7 +16,6 @@ let profitData = 0;
 let minAddCartPriceData = 0
 const cartApi = 'https://skinport.com/api/cart'
 var passedCloudflare = false;
-var fillCvvInput = false
 var ignoreChallenge = false;
 var repeatCheck = false;
 var alipaySpan = null;
@@ -27,7 +26,7 @@ var cardPayButton;
 var paymentMethod = 0;  // 0 支付宝  1 Visa
 var clickCheckBox = false;   // 勾选checkBox
 var addCloseCheckOutObserver = false
-var submitVisa = false  // 是否提交了Visa支付
+var canSubmitVisa = false
 var visaInput = "000"
 var purchaseStickerGun = false
 var stickerGunRate = 0.01
@@ -374,10 +373,11 @@ function addPaymentObserver() {
                                                     if (removedNode.className === 'Checkout') {
                                                         console.log('移除checkOut，重置状态！');
                                                         // 在这里执行你的代码
+                                                        cardPayButton = null
+                                                        passedCloudflare = false
                                                         clickCheckBox = !repeatCheck
-                                                        fillCvvInput = false
                                                         cfturnstile = null
-                                                        submitVisa = false
+                                                        canSubmitVisa = false
                                                         if (iframe) {
                                                             iframe.removeEventListener('load', fillCvvCode)
                                                         }
@@ -454,22 +454,23 @@ function checkCanSubmit() {
         }
 
         // 信用卡
-        if (!submitVisa && cardPayButton && paymentMethod === 1) {
-            if ((ignoreChallenge || passedCloudflare)){
+        if (cardPayButton && paymentMethod === 1) {
+            if ((ignoreChallenge || passedCloudflare) && canSubmitVisa){
                 if (ignoreChallenge){
                     if (!timeoutTriggered) {    // 延时下单
                         timeoutTriggered = true;
                         setTimeout(() => {
+                            console.log('提交信用卡支付');
                             cardPayButton.click();
-                            submitVisa = true
                             timeoutTriggered = false;
+                            canSubmitVisa = false
                         }, buydelayTime);
                     }
                 }else{
                     if (passedCloudflare){
                         console.log('提交信用卡支付');
                         cardPayButton.click();
-                        submitVisa = true
+                        canSubmitVisa = false
                     }
                 }
             }
@@ -479,11 +480,11 @@ function checkCanSubmit() {
 
 // 信用卡支付
 function fillCvvCode() {
-    if (paymentMethod == 1) {
-        chrome.runtime.sendMessage({type: 'fillCvv', value: visaInput}).then(_ => {
-            fillCvvInput = true
-        })
-    }
+    chrome.runtime.sendMessage({type: 'fillCvv', value: visaInput}).then(response => {
+        console.log(response)
+        canSubmitVisa = response.success
+        checkCanSubmit()
+    })
 }
 
 function reloadCsrfAndCurrency() {
