@@ -182,8 +182,8 @@ chrome.runtime.onMessage.addListener(function (message, sender, sendResponse) {
                 break;
             case "refreshOnTime":
                 // Logger.addLog(`[${getFormattedCurrentTime()}]: ` + "定期检查,未打开market页面,跳转至market页面")
-                console.log('重定向到Market')
-                if (window.location.href != 'https://skinport.com/zh/market?sort=date&order=desc') {
+                console.log('重定向到Market,如果正打开支付宝付款页面则不跳转')
+                if (window.location.href != 'https://skinport.com/zh/market?sort=date&order=desc' && window.location.href.indexOf('excashier.alipay.com/standard/auth.htm') == -1) {
                     window.location.href = "https://skinport.com/zh/market?sort=date&order=desc";
                 }
                 break;
