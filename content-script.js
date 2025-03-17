@@ -624,6 +624,10 @@ $(document).ready(function () {
         const authOrderId = urlParams.get('auth_order_id'); // 获取 'auth_order_id' 的值
 
         sendAlertEmail(authOrderId)
+
+        setTimeout(_=>{
+            window.location.href = "https://skinport.com/zh/market?sort=date&order=desc";
+        }, 30 * 1000)
     }
 
 });
