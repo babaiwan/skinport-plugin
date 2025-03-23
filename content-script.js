@@ -29,6 +29,7 @@ var addCloseCheckOutObserver = false
 var canSubmitVisa = false
 var visaInput = "000"
 var purchaseStickerGun = false
+var purchaseCharm = false
 var stickerGunRate = 0.01
 var charmRate = 0.5
 
@@ -143,7 +144,7 @@ chrome.runtime.onMessage.addListener(function (message, sender, sendResponse) {
                         }
                     }
 
-                    if (sale.charms && sale.charms.length > 0) {
+                    if (purchaseCharm && sale.charms && sale.charms.length > 0) {
                         let charmPrice = 0;
                         message += "[挂件:"
                         for (let charm of sale.charms) {
@@ -537,14 +538,16 @@ function updateBuyConfig() {
         getStorageData('repeatCheck'),
         getStorageData('purchaseStickerGun'),
         getStorageData('stickerGunRate'),
+        getStorageData('purchaseCharm'),
         getStorageData('charmRate')
-    ]).then(([ignoreChallenge, enableFeature, delayTime, payMethod, storedVisaInput, repeatCheckInput, purchaseStickerGunInput, stickerGunRateInput, charmRateInput]) => {
+    ]).then(([ignoreChallenge, enableFeature, delayTime, payMethod, storedVisaInput, repeatCheckInput, purchaseStickerGunInput, stickerGunRateInput,purchaseCharmInput, charmRateInput]) => {
         autoBuy = ignoreChallenge || enableFeature
         buydelayTime = delayTime * 1000 || 0
         paymentMethod = payMethod || 0
         visaInput = storedVisaInput || '000'
         repeatCheck = repeatCheckInput || false
         purchaseStickerGun = purchaseStickerGunInput || false
+        purchaseCharm = purchaseCharmInput || false
         stickerGunRate = stickerGunRateInput || 0.01
         charmRate = charmRateInput || 0.5
     })

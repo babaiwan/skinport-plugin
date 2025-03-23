@@ -144,6 +144,11 @@ document.addEventListener('DOMContentLoaded', () => {
         purchaseStickerGun.checked = data.purchaseStickerGun || false;
     });
 
+    chrome.storage.local.get('purchaseCharm', (data) => {
+        const purchaseCharm = document.getElementById('purchaseCharm');
+        purchaseCharm.checked = data.purchaseCharm || false;
+    });
+
     chrome.storage.local.get('ignoreChallenge', (data) => {
         const ignoreChallenge = document.getElementById('ignoreChallenge');
         ignoreChallenge.checked = data.ignoreChallenge;
@@ -265,6 +270,21 @@ document.addEventListener('DOMContentLoaded', () => {
     document.getElementById('purchaseStickerGun').addEventListener('change', (event) => {
         const purchaseStickerGun = event.target.checked;
         chrome.storage.local.set({purchaseStickerGun: purchaseStickerGun});
+        chrome.tabs.query({}, function (tabs) {
+            if (tabs.length === 0) {
+                console.log("No tabs found.");
+                return;
+            }
+
+            tabs.forEach((tab) => {
+                chrome.tabs.sendMessage(tab.id, {'action': 'updateBuyConfig'});
+            });
+        });
+    });
+
+    document.getElementById('purchaseCharm').addEventListener('change', (event) => {
+        const purchaseCharm = event.target.checked;
+        chrome.storage.local.set({purchaseCharm: purchaseCharm});
         chrome.tabs.query({}, function (tabs) {
             if (tabs.length === 0) {
                 console.log("No tabs found.");
@@ -484,7 +504,14 @@ document.addEventListener('DOMContentLoaded', () => {
 
 
     async function loadOrderData() {
-        fetch('https://www.hangknife.com/api/base/orderPrice/v2').then(function (response) {
+        // 获取select的值
+        const staffGame = document.getElementById('staffGame').value;
+        let url = 'https://www.hangknife.com/api/base/orderPrice/v2'
+        if (staffGame !== 'all'){
+            url += '?staffGame='+staffGame;
+        }
+
+        fetch(url).then(function (response) {
             return response.json();
         }).then(function (res) {
             if (res.flag == 'T') {
@@ -546,7 +573,7 @@ document.addEventListener('DOMContentLoaded', () => {
             const row = document.createElement('tr');
 
             // 获取 name 对应的通用规则、磨损规则和模板规则
-            const generalRule = generalData[name] || '无';
+            const generalRule = generalData[name] != null ? generalData[name].toFixed(2) : '无';
             // 修改磨损规则的展示方式，逐行展示
             let paintWearRule = '无';
             if (paintWearData[name] && paintWearData[name].length > 0) {
