@@ -325,9 +325,9 @@ chrome.runtime.onInstalled.addListener(() => {
     });
 
     // 定时刷新
-    chrome.alarms.create("refreshOnTime", {
-        periodInMinutes: 5,
-    })
+    // chrome.alarms.create("refreshOnTime", {
+    //     periodInMinutes: 5,
+    // })
 });
 
 // background.js
