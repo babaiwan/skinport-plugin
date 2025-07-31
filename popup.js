@@ -149,6 +149,11 @@ document.addEventListener('DOMContentLoaded', () => {
         purchaseCharm.checked = data.purchaseCharm || false;
     });
 
+    chrome.storage.local.get('purchaseFloat', (data) => {
+        const purchaseFloat = document.getElementById('purchaseFloat');
+        purchaseFloat.checked = data.purchaseFloat || false;
+    });
+
     chrome.storage.local.get('ignoreChallenge', (data) => {
         const ignoreChallenge = document.getElementById('ignoreChallenge');
         ignoreChallenge.checked = data.ignoreChallenge;
@@ -270,6 +275,21 @@ document.addEventListener('DOMContentLoaded', () => {
     document.getElementById('purchaseStickerGun').addEventListener('change', (event) => {
         const purchaseStickerGun = event.target.checked;
         chrome.storage.local.set({purchaseStickerGun: purchaseStickerGun});
+        chrome.tabs.query({}, function (tabs) {
+            if (tabs.length === 0) {
+                console.log("No tabs found.");
+                return;
+            }
+
+            tabs.forEach((tab) => {
+                chrome.tabs.sendMessage(tab.id, {'action': 'updateBuyConfig'});
+            });
+        });
+    });
+
+    document.getElementById('purchaseFloat').addEventListener('change', (event) => {
+        const purchaseFloat = event.target.checked;
+        chrome.storage.local.set({purchaseFloat: purchaseFloat});
         chrome.tabs.query({}, function (tabs) {
             if (tabs.length === 0) {
                 console.log("No tabs found.");

@@ -30,6 +30,7 @@ var canSubmitVisa = false
 var visaInput = "000"
 var purchaseStickerGun = false
 var purchaseCharm = false
+var purchaseFloat = false
 var stickerGunRate = 0.01
 var charmRate = 0.5
 
@@ -81,18 +82,21 @@ chrome.runtime.onMessage.addListener(function (message, sender, sendResponse) {
                         }
                     }
 
-                    if (paintWearOrder != null && paintWearOrder[sale.marketHashName]) {
+                    if (purchaseFloat && paintWearOrder != null && paintWearOrder[sale.marketHashName]) {
                         const paintWearRules = paintWearOrder[sale.marketHashName] || [];
                         let matched = false;
 
                         // 遍历所有的 paintWear 规则
                         for (const rule of paintWearRules) {
-                            if (sale.wear > rule.minPaintWear && sale.wear < rule.maxPaintWear && formattedPrice <= rule.price) {
-                                cartPrice += sale.salePrice;
-                                Logger.addLog("[磨损捡漏 " + message);
-                                arr.push(addItemToCart(sale));
-                                matched = true;
-                                break; // 匹配到规则后退出循环
+                            if (sale.wear > rule.minPaintWear && sale.wear < rule.maxPaintWear) {
+                                let satisfied = formattedPrice <= rule.price
+                                Logger.addLog("[磨损捡漏 " + message + ' 匹配到磨损区间 ' +(satisfied ? ' 低于设置的价格:':' 不低于设置的价格:') + rule.price);
+                                if (formattedPrice <= rule.price){
+                                    cartPrice += sale.salePrice;
+                                    arr.push(addItemToCart(sale));
+                                    matched = true;
+                                    break; // 匹配到规则后退出循环
+                                }
                             }
                         }
 
@@ -539,8 +543,9 @@ function updateBuyConfig() {
         getStorageData('purchaseStickerGun'),
         getStorageData('stickerGunRate'),
         getStorageData('purchaseCharm'),
+        getStorageData('purchaseFloat'),
         getStorageData('charmRate')
-    ]).then(([ignoreChallenge, enableFeature, delayTime, payMethod, storedVisaInput, repeatCheckInput, purchaseStickerGunInput, stickerGunRateInput,purchaseCharmInput, charmRateInput]) => {
+    ]).then(([ignoreChallenge, enableFeature, delayTime, payMethod, storedVisaInput, repeatCheckInput, purchaseStickerGunInput, stickerGunRateInput,purchaseCharmInput,purchaseFloatInput, charmRateInput]) => {
         autoBuy = ignoreChallenge || enableFeature
         buydelayTime = delayTime * 1000 || 0
         paymentMethod = payMethod || 0
@@ -548,6 +553,7 @@ function updateBuyConfig() {
         repeatCheck = repeatCheckInput || false
         purchaseStickerGun = purchaseStickerGunInput || false
         purchaseCharm = purchaseCharmInput || false
+        purchaseFloat = purchaseFloatInput || false
         stickerGunRate = stickerGunRateInput || 0.01
         charmRate = charmRateInput || 0.5
     })
