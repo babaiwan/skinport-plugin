@@ -139,10 +139,10 @@ document.addEventListener('DOMContentLoaded', () => {
         enableFeatureSwitch.checked = data.enableFeature;
     });
 
-    chrome.storage.local.get('purchaseStickerGun', (data) => {
-        const purchaseStickerGun = document.getElementById('purchaseStickerGun');
-        purchaseStickerGun.checked = data.purchaseStickerGun || false;
-    });
+    // chrome.storage.local.get('purchaseStickerGun', (data) => {
+    //     const purchaseStickerGun = document.getElementById('purchaseStickerGun');
+    //     purchaseStickerGun.checked = data.purchaseStickerGun || false;
+    // });
 
     chrome.storage.local.get('purchaseCharm', (data) => {
         const purchaseCharm = document.getElementById('purchaseCharm');
@@ -180,9 +180,9 @@ document.addEventListener('DOMContentLoaded', () => {
         document.getElementById('VisaInput').value = data.visaInput || '000'
     });
 
-    chrome.storage.local.get('stickerGunRate', (data) => {
-        document.getElementById('stickerGunRate').value = data.stickerGunRate || 0.01
-    });
+    // chrome.storage.local.get('stickerGunRate', (data) => {
+    //     document.getElementById('stickerGunRate').value = data.stickerGunRate || 0.01
+    // });
 
     chrome.storage.local.get('charmRate', (data) => {
         document.getElementById('charmRate').value = data.charmRate || 0.5
@@ -272,20 +272,20 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     });
 
-    document.getElementById('purchaseStickerGun').addEventListener('change', (event) => {
-        const purchaseStickerGun = event.target.checked;
-        chrome.storage.local.set({purchaseStickerGun: purchaseStickerGun});
-        chrome.tabs.query({}, function (tabs) {
-            if (tabs.length === 0) {
-                console.log("No tabs found.");
-                return;
-            }
-
-            tabs.forEach((tab) => {
-                chrome.tabs.sendMessage(tab.id, {'action': 'updateBuyConfig'});
-            });
-        });
-    });
+    // document.getElementById('purchaseStickerGun').addEventListener('change', (event) => {
+    //     const purchaseStickerGun = event.target.checked;
+    //     chrome.storage.local.set({purchaseStickerGun: purchaseStickerGun});
+    //     chrome.tabs.query({}, function (tabs) {
+    //         if (tabs.length === 0) {
+    //             console.log("No tabs found.");
+    //             return;
+    //         }
+    //
+    //         tabs.forEach((tab) => {
+    //             chrome.tabs.sendMessage(tab.id, {'action': 'updateBuyConfig'});
+    //         });
+    //     });
+    // });
 
     document.getElementById('purchaseFloat').addEventListener('change', (event) => {
         const purchaseFloat = event.target.checked;
@@ -317,20 +317,20 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     });
 
-    document.getElementById('stickerGunRate').addEventListener('change', (event) => {
-        const stickerGunRate = event.target.value;
-        chrome.storage.local.set({stickerGunRate: stickerGunRate});
-        chrome.tabs.query({}, function (tabs) {
-            if (tabs.length === 0) {
-                console.log("No tabs found.");
-                return;
-            }
-
-            tabs.forEach((tab) => {
-                chrome.tabs.sendMessage(tab.id, {'action': 'updateBuyConfig'});
-            });
-        });
-    });
+    // document.getElementById('stickerGunRate').addEventListener('change', (event) => {
+    //     const stickerGunRate = event.target.value;
+    //     chrome.storage.local.set({stickerGunRate: stickerGunRate});
+    //     chrome.tabs.query({}, function (tabs) {
+    //         if (tabs.length === 0) {
+    //             console.log("No tabs found.");
+    //             return;
+    //         }
+    //
+    //         tabs.forEach((tab) => {
+    //             chrome.tabs.sendMessage(tab.id, {'action': 'updateBuyConfig'});
+    //         });
+    //     });
+    // });
 
     document.getElementById('charmRate').addEventListener('change', (event) => {
         const charmRate = event.target.value;
