@@ -64,7 +64,7 @@ chrome.runtime.onMessage.addListener(function (message, sender, sendResponse) {
                         leastBuyerPrice = buyOrder[sale.marketHashName];
                     }
 
-                    let message = `${getFormattedCurrentTime()} ${formatterGameId(sale.appid)}]: ${sale.marketName}, 价格: ${(sale.salePrice / 100).toFixed(2)} ${sale.currency} ${sale.pattern == null ? '' : ', 图案: ' + sale.pattern} ${sale.wear == null ? '' : ', Wear: ' + (sale.wear).toFixed(5)}  `;
+                    let message = `${getFormattedCurrentTime()} ${formatterGameId(sale.appid)}]: ${sale.marketName}, ${sale.wear == null ? '' : '磨损: ' + (sale.wear).toFixed(5)}  上架价格: ${(sale.salePrice / 100).toFixed(2)} ${sale.currency}`;
                     message += ",求购底价:" + leastBuyerPrice + " CNY ";
                     let formattedPrice = sale.salePrice / 100
                     if (leastBuyerPrice != null && leastBuyerPrice > 0) {
@@ -89,8 +89,7 @@ chrome.runtime.onMessage.addListener(function (message, sender, sendResponse) {
                         // 遍历所有的 paintWear 规则
                         for (const rule of paintWearRules) {
                             if (sale.wear > rule.minPaintWear && sale.wear < rule.maxPaintWear) {
-                                let satisfied = formattedPrice <= rule.price
-                                Logger.addLog("[磨损捡漏 " + message + ' 匹配到磨损区间 ' +(satisfied ? ' 低于设置的价格:':' 不低于设置的价格:') + rule.price);
+                                Logger.addLog("[磨损捡漏 " + message + ' 设置的价格: ' + rule.price);
                                 if (formattedPrice <= rule.price){
                                     cartPrice += sale.salePrice;
                                     arr.push(addItemToCart(sale));
@@ -106,9 +105,10 @@ chrome.runtime.onMessage.addListener(function (message, sender, sendResponse) {
                     if (paintIndexOrder != null && paintIndexOrder[sale.marketHashName]) {
                         let paintIndexArr = paintIndexOrder[sale.marketHashName].paintIndexArr || []
                         let pattern = sale.pattern
-                        if (pattern && paintIndexArr.indexOf(pattern) !== -1 && formattedPrice <= paintIndexOrder[sale.marketHashName].price) {
+                        let rulePrice = paintIndexOrder[sale.marketHashName].price
+                        if (pattern && paintIndexArr.indexOf(pattern) !== -1 && formattedPrice <= rulePrice) {
                             cartPrice += sale.salePrice;
-                            Logger.addLog("[模版捡漏 " + message);
+                            Logger.addLog("[模版捡漏 " + message+ ' 设置的价格: ' + rulePrice);
                             arr.push(addItemToCart(sale))
                             continue;
                         }
@@ -118,8 +118,8 @@ chrome.runtime.onMessage.addListener(function (message, sender, sendResponse) {
                         let paintFinishArr = paintFinishOrder[sale.marketHashName].paintFinishArr || []
                         let finishOrderPrice = paintFinishOrder[sale.marketHashName].price
                         // 绿宝石 红宝石 黑宝石
-                        if (paintFinishArr.indexOf(sale.finish) != -1 && finishOrderPrice >= formattedPrice) {
-                            Logger.addLog("[宝石涂装捡漏 " + message);
+                        if (paintFinishArr.indexOf(sale.finish) != -1 && formattedPrice <= finishOrderPrice ) {
+                            Logger.addLog("[宝石涂装捡漏 " + message + '图案: ' + sale.finish + ' 设置的价格: ' + finishOrderPrice);
                             arr.push(addItemToCart(sale))
                             continue;
                         }
@@ -191,9 +191,6 @@ chrome.runtime.onMessage.addListener(function (message, sender, sendResponse) {
                 // if (window.location.href != 'https://skinport.com/zh/market?sort=date&order=desc' && window.location.href.indexOf('excashier.alipay.com/standard/auth.htm') == -1) {
                 //     window.location.href = "https://skinport.com/zh/market?sort=date&order=desc";
                 // }
-                break;
-            case "info":
-                // Logger.addLog(`[${getFormattedCurrentTime()}]: ` + message.data)
                 break;
             case "updateProfitRate":
                 profitRateData = Number(message.value) || 1
@@ -729,6 +726,10 @@ const Logger = {
             });
         });
     },
-};
 
+    // 估算日志占用空间（粗略计算）
+    getLogSize(logs) {
+        return logs.reduce((size, log) => size + new TextEncoder().encode(log).length, 0);
+    }
+};
 

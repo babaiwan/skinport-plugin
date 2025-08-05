@@ -12,7 +12,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const delayTimeInput = document.getElementById('delayTime');
 
     let currentPage = 1;
-    const pageSize = 4;
+    const pageSize = 3;
     const maxPageButtons = 5;
 
     // 检查插件是否已激活 授权码是否已过期
@@ -521,7 +521,6 @@ document.addEventListener('DOMContentLoaded', () => {
             }
         });
     });
-
 
     async function loadOrderData() {
         // 获取select的值

@@ -31,10 +31,11 @@
     "activeTab",
     "notifications",
     "scripting",
-    "storage",
     "scripting",
     "alarms",
-    "downloads"
+    "downloads",
+    "storage",
+    "unlimitedStorage"
   ],
   "host_permissions": [
     "https://skinport.com/*",
