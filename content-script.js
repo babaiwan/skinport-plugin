@@ -542,7 +542,7 @@ function updateBuyConfig() {
         getStorageData('purchaseCharm'),
         getStorageData('purchaseFloat'),
         getStorageData('charmRate')
-    ]).then(([ignoreChallenge, enableFeature, delayTime, payMethod, storedVisaInput, repeatCheckInput, purchaseStickerGunInput, stickerGunRateInput,purchaseCharmInput,purchaseFloatInput, charmRateInput]) => {
+    ]).then(([ignoreChallenge, enableFeature, delayTime, payMethod, storedVisaInput, repeatCheckInput, purchaseStickerGunInput,purchaseCharmInput,purchaseFloatInput, charmRateInput]) => {
         autoBuy = ignoreChallenge || enableFeature
         buydelayTime = delayTime * 1000 || 0
         paymentMethod = payMethod || 0
@@ -551,7 +551,6 @@ function updateBuyConfig() {
         purchaseStickerGun = purchaseStickerGunInput || false
         purchaseCharm = purchaseCharmInput || false
         purchaseFloat = purchaseFloatInput || false
-        stickerGunRate = stickerGunRateInput || 0.01
         charmRate = charmRateInput || 0.5
     })
 }
