@@ -586,7 +586,9 @@ function showAutoDisappearPopup(message, duration = 3000) {
 $(document).ready(function () {
     console.log('页面初始化')
     if (window.location.host === "skinport.com") {
-        // 初始化加载数据
+        // 初始化加载数据和配置
+        updateBuyConfig()
+
         Promise.all([
             getStorageData('savedData'),            // { name1: price1 , name2:...}
             getStorageData('paintWearSavedData'),   // { name1:{minPaintWear:0,maxPaintWear:0.03,price:11}, name2:... }
