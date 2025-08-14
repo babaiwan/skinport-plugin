@@ -522,6 +522,32 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     });
 
+    document.getElementById("clearLogs").addEventListener("click", () => {
+        // 询问用户是否确认清空，防止误操作
+        if (!confirm("确定要清空所有日志吗？此操作不可恢复。")) {
+            return;
+        }
+
+        // 清空本地存储中的日志
+        chrome.storage.local.set({logs: []}, () => {
+            try {
+                // 检查操作是否成功
+                if (chrome.runtime.lastError) {
+                    throw new Error(chrome.runtime.lastError.message);
+                }
+
+                alert("日志已成功清空！");
+
+                // 可以在这里添加更新UI的代码，例如刷新日志列表
+                // 比如调用一个显示日志的函数，让界面同步更新
+                // displayLogs([]);
+            } catch (error) {
+                console.error("清空日志失败：", error);
+                alert("清空日志时发生错误，请检查控制台。");
+            }
+        });
+    });
+
     async function loadOrderData() {
         // 获取select的值
         const staffGame = document.getElementById('staffGame').value;

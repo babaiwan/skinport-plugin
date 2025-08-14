@@ -117,16 +117,18 @@ chrome.runtime.onMessage.addListener(function (message, sender, sendResponse) {
                     }
 
                     if (paintFinishOrder != null && paintFinishOrder[sale.marketHashName]) {
-                        let paintFinishArr = paintFinishOrder[sale.marketHashName].paintFinishArr || []
-                        let finishOrderPrice = paintFinishOrder[sale.marketHashName].price.toFixed(2)
-                        // 绿宝石 红宝石 黑宝石
-                        if (paintFinishArr.indexOf(sale.finish) != -1) {
-                            Logger.addLog("[宝石涂装捡漏 " + message + '图案: ' + sale.finish + ' 设置的价格: ' + finishOrderPrice);
-                            if (formattedPrice <= finishOrderPrice){
-                                cartPrice += sale.salePrice;
-                                arr.push(addItemToCart(sale))
+                        let arr = paintFinishOrder[sale.marketHashName]
+                        for (let paintInfos of arr){
+                            let paintFinishArr = paintInfos.paintFinishArr
+                            let alertPrice = paintInfos.price.toFixed(2)
+                            if (paintFinishArr.indexOf(sale.finish) != -1){
+                                Logger.addLog("[宝石涂装 " + message + '图案: ' + sale.finish + ' 设置的价格: ' + alertPrice);
+                                if (formattedPrice <= alertPrice){
+                                    cartPrice += sale.salePrice;
+                                    arr.push(addItemToCart(sale))
+                                }
+                                continue;
                             }
-                            continue;
                         }
                     }
 
