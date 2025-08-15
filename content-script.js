@@ -102,27 +102,31 @@ chrome.runtime.onMessage.addListener(function (message, sender, sendResponse) {
                         if (matched) continue;
                     }
 
-                    if (paintIndexOrder != null && paintIndexOrder[sale.marketHashName]) {
-                        let paintIndexArr = paintIndexOrder[sale.marketHashName].paintIndexArr || []
-                        let pattern = sale.pattern
-                        let rulePrice = paintIndexOrder[sale.marketHashName].price.toFixed(2)
-                        if (pattern && paintIndexArr.indexOf(pattern) !== -1) {
-                            Logger.addLog("[模版捡漏 " + message+ ' 设置的价格: ' + rulePrice);
-                            if (formattedPrice <= rulePrice){
-                                cartPrice += sale.salePrice;
-                                arr.push(addItemToCart(sale))
+                    let pattern = sale.pattern
+                    if (paintIndexOrder != null && pattern && paintIndexOrder[sale.marketHashName]) {
+                        let arr = paintIndexOrder[sale.marketHashName]
+                        for (let paintInfos of arr){
+                            let paintIndexArr = paintInfos.paintIndexArr || []
+                            let alertPrice = paintInfos.price.toFixed(2)
+                            if (paintIndexArr.indexOf(pattern) !== -1) {
+                                Logger.addLog("[模版捡漏 " + message+ ' 设置的价格: ' + alertPrice);
+                                if (formattedPrice <= alertPrice){
+                                    cartPrice += sale.salePrice;
+                                    arr.push(addItemToCart(sale))
+                                }
+                                continue;
                             }
-                            continue;
                         }
                     }
 
+                    let finish = sale.finish
                     if (paintFinishOrder != null && paintFinishOrder[sale.marketHashName]) {
                         let arr = paintFinishOrder[sale.marketHashName]
                         for (let paintInfos of arr){
-                            let paintFinishArr = paintInfos.paintFinishArr
+                            let paintFinishArr = paintInfos.paintFinishArr || []
                             let alertPrice = paintInfos.price.toFixed(2)
-                            if (paintFinishArr.indexOf(sale.finish) != -1){
-                                Logger.addLog("[宝石涂装 " + message + '图案: ' + sale.finish + ' 设置的价格: ' + alertPrice);
+                            if (paintFinishArr.indexOf(finish) != -1){
+                                Logger.addLog("[宝石涂装 " + message + '图案: ' + finish + ' 设置的价格: ' + alertPrice);
                                 if (formattedPrice <= alertPrice){
                                     cartPrice += sale.salePrice;
                                     arr.push(addItemToCart(sale))
