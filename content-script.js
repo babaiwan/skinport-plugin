@@ -33,6 +33,8 @@ var purchaseCharm = false
 var purchaseFloat = false
 var stickerGunRate = 0.01
 var charmRate = 0.5
+// 1. 新增状态标记：是否正在下单（初始为false）
+var isInCheckout = false;
 
 function getStorageData(keys) {
     return new Promise((resolve, reject) => {
@@ -64,7 +66,7 @@ chrome.runtime.onMessage.addListener(function (message, sender, sendResponse) {
                         leastBuyerPrice = buyOrder[sale.marketHashName];
                     }
 
-                    let message = `${getFormattedCurrentTime()} ${formatterGameId(sale.appid)}]: ${sale.marketName}, ${sale.wear == null ? '' : '磨损: ' + (sale.wear).toFixed(5)}  上架价格: ${(sale.salePrice / 100).toFixed(2)} ${sale.currency}`;
+                    let message = `${getFormattedCurrentTime()} ${formatterGameId(sale.appid)}]: ${sale.marketHashName}, ${sale.wear == null ? '' : '磨损: ' + (sale.wear).toFixed(5)}  上架价格: ${(sale.salePrice / 100).toFixed(2)} ${sale.currency}`;
                     message += ",求购底价:" + leastBuyerPrice + " CNY ";
                     let formattedPrice = sale.salePrice / 100
                     if (leastBuyerPrice != null && leastBuyerPrice > 0) {
@@ -185,13 +187,24 @@ chrome.runtime.onMessage.addListener(function (message, sender, sendResponse) {
 
                 showAutoDisappearPopup('监听到 ' + message.arr.length + " 件物品上架", 10 * 1000);
                 if (arr.length > 0) {
-                    Promise.all(arr).then(responseArr => {
-                        // 刷新页面,自动结账
-                        showAutoDisappearPopup(responseArr.length + '件成功添加至购物车!', 10 * 1000);
-                        if (cartPrice >= 1600) {
-                            window.location.href = "https://skinport.com/zh/cart"
+                    // 使用 allSettled 替代 all，确保所有请求完成后再处理
+                    Promise.allSettled(arr).then(results => {
+                        // 筛选出成功的响应
+                        const successfulResponses = results.filter(result => result.status === 'fulfilled');
+
+                        if (successfulResponses.length > 0) {
+                            showAutoDisappearPopup(
+                                successfulResponses.length + '件成功添加至购物车!',
+                                10 * 1000
+                            );
+                            if (cartPrice >= 1600) {
+                                window.location.href = "https://skinport.com/zh/cart";
+                            }
+                        } else {
+                            // 所有请求都失败（比如全在下单中被拦截）
+                            showAutoDisappearPopup('当前正在下单中，未添加新商品', 3000);
                         }
-                    })
+                    });
                 }
 
 
@@ -238,6 +251,12 @@ function formatterGameId(gameId) {
 }
 
 function addItemToCart(sale) {
+    // 如果正在下单,不再添加到购物车
+    if (isInCheckout) {
+        console.log(`正在下单中，拒绝添加商品：${sale.marketHashName}`);
+        return Promise.reject(new Error("正在下单中，暂不支持添加商品"));
+    }
+
     const params = new URLSearchParams();
     params.append("sales[0][id]", sale.saleId);
     params.append("sales[0][price]", sale.salePrice);
@@ -325,6 +344,7 @@ function addPaymentObserver() {
                             const match = amountString.match(/[\d.,]+/);
                             var amount = match ? parseFloat(match[0].replace(/,/g, '')) : 0
                             if (amount >= 16 && !clickCheckBox) {
+                                isInCheckout = true;
                                 // 1.点击checkbox
                                 console.log(checkbox[0])
                                 console.log(checkbox[0].checked)
@@ -356,26 +376,31 @@ function addPaymentObserver() {
 
                                 if (node_alipaySpan.length > 0) {
                                     alipaySpan = node_alipaySpan
+                                    isInCheckout = true;    // 确保状态正确
                                     console.log('找到 alipaySpan 元素:', node_alipaySpan);
                                 }
                                 if (node_paymentButton.length > 0) {
                                     paymentButton = node_paymentButton
+                                    isInCheckout = true;    // 确保状态正确
                                     console.log('找到 paymentButton 元素:', node_paymentButton);
                                 }
                                 if (node_cfturnstile.length > 0) {
                                     cfturnstile = node_cfturnstile
+                                    isInCheckout = true;    // 确保状态正确
                                     console.log('找到 cfturnstile 元素:', node_cfturnstile);
                                 }
                                 if (node_cardPayButton.length > 0) {
                                     cardPayButton = node_cardPayButton.closest('button')
+                                    isInCheckout = true;    // 确保状态正确
                                     console.log('找到 cardPayButton 元素:', cardPayButton);
                                 }
                                 if (node_iframe.length > 0) {
                                     iframe = node_iframe[0]
+                                    isInCheckout = true;    // 确保状态正确
                                     console.log('找到 node_iframe 元素:', node_cfturnstile);
                                     iframe.addEventListener('load', fillCvvCode);
                                 }
-                                // 关闭购物车监听器
+                                // 关闭购物车监听器,恢复状态
                                 if (node_CommonLayout && !addCloseCheckOutObserver) {
                                     console.log('找到 checkOut 元素:', node_cfturnstile);
                                     addCloseCheckOutObserver = true
@@ -391,6 +416,7 @@ function addPaymentObserver() {
                                                         clickCheckBox = !repeatCheck
                                                         cfturnstile = null
                                                         canSubmitVisa = false
+                                                        isInCheckout = false    // 添加购物车放行
                                                         if (iframe) {
                                                             iframe.removeEventListener('load', fillCvvCode)
                                                         }
@@ -461,6 +487,7 @@ function checkCanSubmit() {
                         console.log('点击Button提交')
                         paymentButton.trigger("click");
                         paymentButton = null
+                        isInCheckout = false;    // 点击下单之后放行
                     }
                 }
             }
@@ -477,6 +504,7 @@ function checkCanSubmit() {
                             cardPayButton.click();
                             timeoutTriggered = false;
                             canSubmitVisa = false
+                            isInCheckout = false;    // 点击下单之后放行
                         }, buydelayTime);
                     }
                 }else{
@@ -484,6 +512,7 @@ function checkCanSubmit() {
                         console.log('提交信用卡支付');
                         cardPayButton.click();
                         canSubmitVisa = false
+                        isInCheckout = false;    // 点击下单之后放行
                     }
                 }
             }
