@@ -228,7 +228,7 @@
 
     <div style="margin-top: 4px;display: flex">
         <!-- Switch 开关 -->
-        <div style="width: 35%">
+        <div style="width: 40%">
             <div class="el-form-item">
                 <label class="el-form-item__label"
                        style="text-align: center;vertical-align: middle;font-size: 13px;color: #606266;line-height: 40px;padding: 0 8px 0 0;box-sizing: border-box;">求购倍数</label>
@@ -250,26 +250,31 @@
                 <input style="width: 55px;flex: 1" type="text" id="emailInput" placeholder="邮箱地址">
             </div>
         </div>
-        <div style="width: 35%">
+        <div style="width: 45%">
             <div style="display: flex">
                 <div class="el-form-item" id="enableFeatureDiv">
+                    <input type="checkbox" id="enableFeature" checked style="margin: 0">
                     <label class="el-form-item__label"
                            style="text-align: center;vertical-align: middle;font-size: 13px;color: #606266;line-height: 40px;padding: 0 8px 0 0;box-sizing: border-box;">自动下单</label>
-                    <input type="checkbox" id="enableFeature" checked style="margin: 0">
                 </div>
                 <div class="el-form-item" id="ignoreChallengeDiv">
+                    <input type="checkbox" id="ignoreChallenge" style="margin: 0">
                     <label class="el-form-item__label"
                            style="text-align: center;vertical-align: middle;font-size: 13px;color: #606266;line-height: 40px;padding: 0 8px 0 0;box-sizing: border-box;">延时下单</label>
-                    <input type="checkbox" id="ignoreChallenge" style="margin: 0">
                     <input type="number" id="delayTime" placeholder="延时s" style="margin-left: 10px;width: 55px" min="1">
                 </div>
             </div>
 
             <div style="display: flex">
                 <div class="el-form-item">
+                    <input type="checkbox" id="repeatCheck" checked style="margin: 0">
                     <label class="el-form-item__label"
                            style="text-align: center;vertical-align: middle;font-size: 13px;color: #606266;line-height: 40px;padding: 0 8px 0 0;box-sizing: border-box;">重复下单</label>
-                    <input type="checkbox" id="repeatCheck" checked style="margin: 0">
+                </div>
+                <div class="el-form-item">
+                    <input type="checkbox" id="isInCheckout" checked style="margin: 0">
+                    <label class="el-form-item__label"
+                           style="margin-left: 20px;text-align: center;vertical-align: middle;font-size: 13px;color: #606266;line-height: 40px;padding: 0 8px 0 0;box-sizing: border-box;">付款时不再添加新物品</label>
                 </div>
             </div>
 <!--            <div class="el-form-item">-->
@@ -284,11 +289,11 @@
 <!--            </div>-->
             <div class="el-form-item">
                 <div class="el-form-item">
+                    <input type="checkbox" id="purchaseFloat" checked style="margin: 0">
                     <label class="el-form-item__label"
                            style="text-align: center;vertical-align: middle;font-size: 13px;color: #606266;line-height: 40px;padding: 0 8px 0 0;box-sizing: border-box;">
                         磨损捡漏
                     </label>
-                    <input type="checkbox" id="purchaseFloat" checked style="margin: 0">
                 </div>
 <!--                <label class="el-form-item__label"-->
 <!--                       style="text-align: center;vertical-align: middle;font-size: 13px;color: #606266;line-height: 40px;padding: 0 8px 0 0;box-sizing: border-box;">溢价率</label>-->
@@ -296,12 +301,12 @@
             </div>
             <div class="el-form-item">
                 <div class="el-form-item">
+                    <input type="checkbox" id="purchaseCharm" checked style="margin: 0">
                     <label class="el-form-item__label"
                            style="text-align: center;vertical-align: middle;font-size: 13px;color: #606266;line-height: 40px;padding: 0 8px 0 0;box-sizing: border-box;">挂件枪捡漏</label>
-                    <input type="checkbox" id="purchaseCharm" checked style="margin: 0">
                 </div>
                 <label class="el-form-item__label"
-                       style="text-align: center;vertical-align: middle;font-size: 13px;color: #606266;line-height: 40px;padding: 0 8px 0 0;box-sizing: border-box;">溢价率</label>
+                       style="text-align: center;vertical-align: middle;font-size: 13px;color: #606266;line-height: 40px;padding: 0 8px 0 0;box-sizing: border-box;">挂件溢价率</label>
                 <input style="width: 90px" type="text" id="charmRate" placeholder="例如0.01">
             </div>
         </div>

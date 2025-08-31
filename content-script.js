@@ -33,8 +33,10 @@ var purchaseCharm = false
 var purchaseFloat = false
 var stickerGunRate = 0.01
 var charmRate = 0.5
-// 1. 新增状态标记：是否正在下单（初始为false）
+
+// 是否正在下单（初始为false）
 var isInCheckout = false;
+var stopWhileBuy = false
 
 function getStorageData(keys) {
     return new Promise((resolve, reject) => {
@@ -66,7 +68,7 @@ chrome.runtime.onMessage.addListener(function (message, sender, sendResponse) {
                         leastBuyerPrice = buyOrder[sale.marketHashName];
                     }
 
-                    let message = `${getFormattedCurrentTime()} ${formatterGameId(sale.appid)}]: ${sale.marketHashName}, ${sale.wear == null ? '' : '磨损: ' + (sale.wear).toFixed(5)}  上架价格: ${(sale.salePrice / 100).toFixed(2)} ${sale.currency}`;
+                    let message = `${getFormattedCurrentTime()} ${formatterGameId(sale.appid)}]: ${sale.marketName}, ${sale.wear == null ? '' : '磨损: ' + (sale.wear).toFixed(5)}  上架价格: ${(sale.salePrice / 100).toFixed(2)} ${sale.currency}`;
                     message += ",求购底价:" + leastBuyerPrice + " CNY ";
                     let formattedPrice = sale.salePrice / 100
                     if (leastBuyerPrice != null && leastBuyerPrice > 0) {
@@ -252,8 +254,8 @@ function formatterGameId(gameId) {
 
 function addItemToCart(sale) {
     // 如果正在下单,不再添加到购物车
-    if (isInCheckout) {
-        console.log(`正在下单中，拒绝添加商品：${sale.marketHashName}`);
+    if (isInCheckout && stopWhileBuy) {
+        Logger.addLog(`正在下单中，暂不支持添加商品：${sale.marketName}`);
         return Promise.reject(new Error("正在下单中，暂不支持添加商品"));
     }
 
@@ -577,12 +579,13 @@ function updateBuyConfig() {
         getStorageData('paymentMethod'),
         getStorageData('visaInput'),
         getStorageData('repeatCheck'),
+        getStorageData('stopWhileBuy'),
         getStorageData('purchaseStickerGun'),
         getStorageData('stickerGunRate'),
         getStorageData('purchaseCharm'),
         getStorageData('purchaseFloat'),
         getStorageData('charmRate')
-    ]).then(([ignoreChallenge, enableFeature, delayTime, payMethod, storedVisaInput, repeatCheckInput, purchaseStickerGunInput,purchaseCharmInput,purchaseFloatInput, charmRateInput]) => {
+    ]).then(([ignoreChallenge, enableFeature, delayTime, payMethod, storedVisaInput, repeatCheckInput,stopWhileBuyInput, purchaseStickerGunInput,purchaseCharmInput,purchaseFloatInput, charmRateInput]) => {
         autoBuy = ignoreChallenge || enableFeature
         buydelayTime = delayTime * 1000 || 0
         paymentMethod = payMethod || 0
@@ -592,6 +595,7 @@ function updateBuyConfig() {
         purchaseCharm = purchaseCharmInput || false
         purchaseFloat = purchaseFloatInput || false
         charmRate = charmRateInput || 0.5
+        stopWhileBuy = stopWhileBuyInput || false
     })
 }
 

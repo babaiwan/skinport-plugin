@@ -134,6 +134,11 @@ document.addEventListener('DOMContentLoaded', () => {
         repeatCheck.checked = data.repeatCheck;
     });
 
+    chrome.storage.local.get('isInCheckout', (data) => {
+        const isInCheckout = document.getElementById('isInCheckout');
+        isInCheckout.checked = data.isInCheckout;
+    });
+
     chrome.storage.local.get('enableFeature', (data) => {
         const enableFeatureSwitch = document.getElementById('enableFeature');
         enableFeatureSwitch.checked = data.enableFeature;
@@ -361,6 +366,22 @@ document.addEventListener('DOMContentLoaded', () => {
             });
         });
     });
+
+    document.getElementById('isInCheckout').addEventListener('change', (event) => {
+        const isInCheckout = event.target.checked;
+        chrome.storage.local.set({isInCheckout: isInCheckout});
+        chrome.tabs.query({}, function (tabs) {
+            if (tabs.length === 0) {
+                console.log("No tabs found.");
+                return;
+            }
+
+            tabs.forEach((tab) => {
+                chrome.tabs.sendMessage(tab.id, {'action': 'updateBuyConfig'});
+            });
+        });
+    });
+
 
     document.getElementById('emailInput').addEventListener('input', (event) => {
         const email = event.target.value;
