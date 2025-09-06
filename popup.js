@@ -134,9 +134,9 @@ document.addEventListener('DOMContentLoaded', () => {
         repeatCheck.checked = data.repeatCheck;
     });
 
-    chrome.storage.local.get('isInCheckout', (data) => {
-        const isInCheckout = document.getElementById('isInCheckout');
-        isInCheckout.checked = data.isInCheckout;
+    chrome.storage.local.get('stopWhileBuy', (data) => {
+        const stopWhileBuy = document.getElementById('stopWhileBuy');
+        stopWhileBuy.checked = data.stopWhileBuy;
     });
 
     chrome.storage.local.get('enableFeature', (data) => {
@@ -367,9 +367,9 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     });
 
-    document.getElementById('isInCheckout').addEventListener('change', (event) => {
-        const isInCheckout = event.target.checked;
-        chrome.storage.local.set({isInCheckout: isInCheckout});
+    document.getElementById('stopWhileBuy').addEventListener('change', (event) => {
+        const stopWhileBuy = event.target.checked;
+        chrome.storage.local.set({stopWhileBuy: stopWhileBuy});
         chrome.tabs.query({}, function (tabs) {
             if (tabs.length === 0) {
                 console.log("No tabs found.");
