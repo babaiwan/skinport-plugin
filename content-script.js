@@ -300,18 +300,20 @@ function addPaymentObserver() {
     window.addEventListener('message', function (event) {
         let data;
         if (typeof event.data === 'string') {
-            data = JSON.parse(event.data); // 尝试将字符串解析为 JSON 对象
+            try {
+                data = JSON.parse(event.data);
+            } catch (e) {
+                return;
+            }
         } else {
-            data = event.data; // 如果不是字符串，直接使用 JSON 对象
+            data = event.data;
         }
-        // console.log(data)
 
-        if (data.type === "deviceFingerprint") {
+        if (data?.type === "deviceFingerprint") {
             console.log('passedCloudflare')
             passedCloudflare = true
         }
         checkCanSubmit()
-
     }, false);
 
     try {
@@ -330,111 +332,113 @@ function addPaymentObserver() {
             paymentMethod = method || 0
             visaInput = storedVisaInput || '000'
 
-            if (autoBuy == undefined || autoBuy == false) {
+            if (!autoBuy) {
                 return
             }
 
-            // 打开购物车监听器
-            observer = new MutationObserver(function (mutationsList, observer) {
+            // 购物车DOM监听器
+            observer = new MutationObserver(function (mutationsList) {
+                // 【修复1】防止高频触发，加执行锁
+                if (isInCheckout && clickCheckBox) return;
+
+                // 统一获取页面元素
+                const checkbox = document.querySelector('input[type="checkbox"]');
+                const submitBtn = document.querySelector('button[type="submit"]');
+                const amountEl = document.querySelector('.SummaryItem--large .SummaryItem-value');
+
+                if (!checkbox || !submitBtn || !amountEl) return;
+
+                // 解析金额
+                const amountString = amountEl.textContent;
+                const match = amountString.match(/[\d.,]+/);
+                const amount = match ? parseFloat(match[0].replace(/,/g, '')) : 0;
+
+                // 执行条件
+                if (amount >= 16 && !clickCheckBox && !isInCheckout) {
+                    isInCheckout = true;
+
+                    // 【修复2】原生JS点击 + 强制设置checked状态（关键！）
+                    if (!checkbox.checked) {
+                        checkbox.checked = true; // 强制设置状态
+                        checkbox.dispatchEvent(new Event('change', { bubbles: true })); // 触发网站原生监听
+                        checkbox.dispatchEvent(new Event('click', { bubbles: true }));
+                        console.log('✅ 原生勾选复选框成功');
+                    }
+
+                    // 【修复3】延迟提交，等待页面渲染完成
+                    setTimeout(() => {
+                        if (submitBtn) {
+                            submitBtn.click(); // 原生点击
+                            console.log('✅ 原生点击提交按钮');
+                        }
+                        clickCheckBox = true;
+                    }, 600);
+                }
+
+                // 以下逻辑保持不变
                 for (var mutation of mutationsList) {
-                    if (mutation.type === 'childList') {
-                        // 检查是否添加了 checkbox 元素
-                        var checkbox = $('input:checkbox');
-                        if (checkbox.length > 0) {
-                            // 如果checkbox已经出现，断开 MutationObserver 并执行相应操作
-                            let amountString = $('.SummaryItem--large .SummaryItem-value').text();
-                            const match = amountString.match(/[\d.,]+/);
-                            var amount = match ? parseFloat(match[0].replace(/,/g, '')) : 0
-                            if (amount >= 16 && !clickCheckBox) {
+                    if (mutation.type === 'childList' && mutation.addedNodes.length > 0) {
+                        mutation.addedNodes.forEach(function (node) {
+                            let node_alipaySpan = $(node).find('span.adyen-checkout__payment-method__name:contains("AliPay")');
+                            let node_paymentButton = $(node).find('span.adyen-checkout__button__text:contains("继续至 AliPay")');
+                            let node_cfturnstile = $(node).find('#cf-turnstile');
+                            let node_iframe = $(node).find("span[data-cse='encryptedSecurityCode'] iframe.js-iframe");
+                            let node_cardPayButton = $(node).find('span.adyen-checkout__button__text').filter(function () {
+                                return $(this).text().includes('支付') || $(this).text().includes('确认预先授权');
+                            });
+                            let node_CommonLayout = document.querySelector('div.CommonLayout')
+
+                            if (node_alipaySpan.length > 0) {
+                                alipaySpan = node_alipaySpan
                                 isInCheckout = true;
-                                // 1.点击checkbox
-                                console.log(checkbox[0])
-                                console.log(checkbox[0].checked)
-                                if (!checkbox[0].checked) {
-                                    checkbox.trigger("click");
-                                    console.log('点击checkBox')
-                                }
-
-                                // 2.点击提交表单 等待加载信息 最后支付
-                                $('button:submit').trigger("click");
-
-                                clickCheckBox = true
                             }
-                        }
-
-                        // 出现CheckOut
-                        if (mutation.addedNodes.length > 0) {
-                            mutation.addedNodes.forEach(function (node) {
-                                // 在这里检查你想要的两个元素是否被添加
-                                let node_alipaySpan = $(node).find('span.adyen-checkout__payment-method__name:contains("AliPay")');
-                                let node_paymentButton = $(node).find('span.adyen-checkout__button__text:contains("继续至 AliPay")');
-                                let node_cfturnstile = $(node).find('#cf-turnstile');
-                                let node_iframe = $(node).find("span[data-cse='encryptedSecurityCode'] iframe.js-iframe");
-                                let node_cardPayButton = $(node).find('span.adyen-checkout__button__text').filter(function () {
-                                    // 通过包含关键字判断按钮文本
-                                    return $(this).text().includes('支付') || $(this).text().includes('确认预先授权');
-                                });
-                                let node_CommonLayout = document.querySelector('div.CommonLayout')
-
-                                if (node_alipaySpan.length > 0) {
-                                    alipaySpan = node_alipaySpan
-                                    isInCheckout = true;    // 确保状态正确
-                                    console.log('找到 alipaySpan 元素:', node_alipaySpan);
-                                }
-                                if (node_paymentButton.length > 0) {
-                                    paymentButton = node_paymentButton
-                                    isInCheckout = true;    // 确保状态正确
-                                    console.log('找到 paymentButton 元素:', node_paymentButton);
-                                }
-                                if (node_cfturnstile.length > 0) {
-                                    cfturnstile = node_cfturnstile
-                                    isInCheckout = true;    // 确保状态正确
-                                    console.log('找到 cfturnstile 元素:', node_cfturnstile);
-                                }
-                                if (node_cardPayButton.length > 0) {
-                                    cardPayButton = node_cardPayButton.closest('button')
-                                    isInCheckout = true;    // 确保状态正确
-                                    console.log('找到 cardPayButton 元素:', cardPayButton);
-                                }
-                                if (node_iframe.length > 0) {
-                                    iframe = node_iframe[0]
-                                    isInCheckout = true;    // 确保状态正确
-                                    console.log('找到 node_iframe 元素:', node_cfturnstile);
-                                    iframe.addEventListener('load', fillCvvCode);
-                                }
-                                // 关闭购物车监听器,恢复状态
-                                if (node_CommonLayout && !addCloseCheckOutObserver) {
-                                    console.log('找到 checkOut 元素:', node_cfturnstile);
-                                    addCloseCheckOutObserver = true
-                                    const closeCheckOutObserver = new MutationObserver(mutations => {
-                                        mutations.forEach(mutation => {
-                                            if (mutation.type === 'childList') {
-                                                mutation.removedNodes.forEach(removedNode => {
-                                                    if (removedNode.className === 'Checkout') {
-                                                        console.log('移除checkOut，重置状态！');
-                                                        // 在这里执行你的代码
-                                                        cardPayButton = null
-                                                        passedCloudflare = false
-                                                        clickCheckBox = !repeatCheck
-                                                        cfturnstile = null
-                                                        canSubmitVisa = false
-                                                        isInCheckout = false    // 添加购物车放行
-                                                        if (iframe) {
-                                                            iframe.removeEventListener('load', fillCvvCode)
-                                                        }
+                            if (node_paymentButton.length > 0) {
+                                paymentButton = node_paymentButton
+                                isInCheckout = true;
+                            }
+                            if (node_cfturnstile.length > 0) {
+                                cfturnstile = node_cfturnstile
+                                isInCheckout = true;
+                            }
+                            if (node_cardPayButton.length > 0) {
+                                cardPayButton = node_cardPayButton.closest('button')
+                                isInCheckout = true;
+                            }
+                            if (node_iframe.length > 0) {
+                                iframe = node_iframe[0]
+                                isInCheckout = true;
+                                iframe.addEventListener('load', fillCvvCode);
+                            }
+                            if (node_CommonLayout && !addCloseCheckOutObserver) {
+                                addCloseCheckOutObserver = true
+                                const closeCheckOutObserver = new MutationObserver(mutations => {
+                                    mutations.forEach(mutation => {
+                                        if (mutation.type === 'childList') {
+                                            mutation.removedNodes.forEach(removedNode => {
+                                                if (removedNode.className === 'Checkout') {
+                                                    console.log('移除checkOut，重置状态！');
+                                                    cardPayButton = null
+                                                    passedCloudflare = false
+                                                    clickCheckBox = !repeatCheck
+                                                    cfturnstile = null
+                                                    canSubmitVisa = false
+                                                    isInCheckout = false
+                                                    if (iframe) {
+                                                        iframe.removeEventListener('load', fillCvvCode)
                                                     }
-                                                });
-                                            }
-                                        });
+                                                }
+                                            });
+                                        }
                                     });
-                                    closeCheckOutObserver.observe(node_CommonLayout, {childList: true, subtree: true});
-                                }
-                                checkCanSubmit()
-                            })
-                        }
+                                });
+                                closeCheckOutObserver.observe(node_CommonLayout, {childList: true, subtree: true});
+                            }
+                            checkCanSubmit()
+                        })
                     }
                 }
             });
+
             observer.observe(document.body, {
                 childList: true,
                 subtree: true
@@ -442,7 +446,7 @@ function addPaymentObserver() {
         })
 
     } catch (e) {
-        console.log(e.message)
+        console.log('监听异常:', e.message)
     }
 }
 
