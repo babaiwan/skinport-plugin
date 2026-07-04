@@ -47,7 +47,11 @@ var paymentStartTime = null;        // 支付开始时间
 var MAX_PAYMENT_TIME = 30000;       // 最大支付等待时间 30 秒
 var isInPaymentPage = false;        // 是否在支付页面
 var domObserver = null;             // DOM 监听器
-var isInitialized = false;          // 是否已初始化
+
+const CART_PAGE_URL = 'https://skinport.com/zh/market?sort=date&order=desc';
+let isCartPage = false;           // 是否在购物车页面
+let cartPageStartTime = null;     // 进入购物车页面的时间
+let cartPageTimer = null;         // 购物车页面计时器
 
 // ====================== 工具函数 ======================
 
@@ -88,21 +92,19 @@ function formatterGameId(gameId) {
 function checkPageStatus() {
     const currentUrl = window.location.href;
 
-    // 检查是否在支付页面（支付宝）
+    // 1. 检查是否在支付页面（支付宝）- 保持原有逻辑
     if (currentUrl.indexOf('excashier.alipay.com/standard/auth.htm') !== -1) {
         if (!isInPaymentPage) {
             console.log('💳 进入支付页面，开始计时 30 秒');
             isInPaymentPage = true;
             paymentStartTime = Date.now();
 
-            // 发送支付通知
             const urlParams = new URLSearchParams(window.location.search);
             const authOrderId = urlParams.get('auth_order_id');
             if (authOrderId) {
                 sendAlertEmail(authOrderId);
             }
 
-            // 30 秒后自动跳转回市场
             setTimeout(() => {
                 console.log('⏰ 支付等待超时，跳转回市场页面');
                 window.location.href = TARGET_MARKET_URL;
@@ -118,8 +120,56 @@ function checkPageStatus() {
         paymentStartTime = null;
     }
 
-    // 精确检查是否在目标市场页面
-    // 需要匹配: https://skinport.com/zh/market?sort=date&order=desc
+    // 2. 检查是否在购物车页面
+    const isCart = currentUrl === CART_PAGE_URL ||
+        currentUrl.startsWith(CART_PAGE_URL) ||
+        currentUrl.includes('skinport.com/zh/cart');
+
+    if (isCart !== isCartPage) {
+        isCartPage = isCart;
+        if (isCartPage) {
+            console.log('🛒 进入购物车页面，开始计时 30 秒');
+            cartPageStartTime = Date.now();
+
+            // 显示提示
+            showAutoDisappearPopup('⏰ 购物车页面停留超过30秒将自动跳转', 5000);
+
+            // 清除旧计时器
+            if (cartPageTimer) {
+                clearTimeout(cartPageTimer);
+                cartPageTimer = null;
+            }
+
+            // 30秒后跳转回市场
+            cartPageTimer = setTimeout(() => {
+                // 检查是否还在购物车页面
+                if (window.location.href.includes('skinport.com/zh/cart')) {
+                    console.log('⏰ 购物车页面停留超时，跳转回市场页面');
+                    showAutoDisappearPopup('⏰ 已自动跳转回市场页面', 3000);
+                    window.location.href = TARGET_MARKET_URL;
+                }
+                cartPageTimer = null;
+            }, MAX_PAYMENT_TIME);
+        } else {
+            console.log('🔄 离开购物车页面，重置计时');
+            cartPageStartTime = null;
+            if (cartPageTimer) {
+                clearTimeout(cartPageTimer);
+                cartPageTimer = null;
+            }
+        }
+    }
+
+    // 如果已经在购物车页面，检查是否超时
+    if (isCartPage && cartPageStartTime) {
+        const elapsed = Date.now() - cartPageStartTime;
+        if (elapsed > MAX_PAYMENT_TIME) {
+            console.log('⏰ 购物车页面停留超时，强制跳转');
+            window.location.href = TARGET_MARKET_URL;
+        }
+    }
+
+    // 3. 检查是否在目标市场页面
     const isTargetMarket = currentUrl === TARGET_MARKET_URL ||
         currentUrl === 'https://skinport.com/zh/market?sort=date&order=desc' ||
         (currentUrl.includes('skinport.com/zh/market') &&
@@ -130,16 +180,12 @@ function checkPageStatus() {
         isMarketPage = isTargetMarket;
         console.log(`📄 页面状态: ${isMarketPage ? '✅ 目标市场页面' : '❌ 非目标市场页面'}`);
         console.log(`   URL: ${currentUrl}`);
-        console.log(`   目标: ${TARGET_MARKET_URL}`);
 
         if (isMarketPage) {
-            // 进入目标市场页面，检查实时按钮
             console.log('🔍 进入目标市场页面，检查实时按钮...');
             setTimeout(checkLiveButtonStatus, 1000);
-            // 启动定时检查
             startPeriodicCheck();
         } else {
-            // 离开目标市场页面，停止一切
             console.log('🛑 离开目标市场页面，停止监听');
             stopDOMObserver();
             stopPeriodicCheck();
@@ -151,6 +197,7 @@ function checkPageStatus() {
         checkLiveButtonStatus();
     }
 }
+
 
 // ====================== 定时检查控制 ======================
 
@@ -1266,10 +1313,38 @@ const Logger = {
 
 // ====================== 页面初始化 ======================
 
+// ====================== 页面初始化修改 ======================
+
 $(document).ready(function () {
     console.log('🚀 content-script 初始化');
     console.log('📍 当前URL:', window.location.href);
-    console.log('🎯 目标URL:', TARGET_MARKET_URL);
+    console.log('🎯 目标市场URL:', TARGET_MARKET_URL);
+    console.log('🛒 购物车URL:', CART_PAGE_URL);
+
+    // 首先检查是否在购物车页面
+    if (window.location.href.includes('skinport.com/zh/cart')) {
+        console.log('🛒 检测到购物车页面，开始30秒计时');
+        isCartPage = true;
+        cartPageStartTime = Date.now();
+
+        showAutoDisappearPopup('⏰ 购物车页面停留超过30秒将自动跳转', 5000);
+
+        // 清除旧计时器
+        if (cartPageTimer) {
+            clearTimeout(cartPageTimer);
+            cartPageTimer = null;
+        }
+
+        // 30秒后跳转回市场
+        cartPageTimer = setTimeout(() => {
+            if (window.location.href.includes('skinport.com/zh/cart')) {
+                console.log('⏰ 购物车页面停留超时，跳转回市场页面');
+                showAutoDisappearPopup('⏰ 已自动跳转回市场页面', 3000);
+                window.location.href = TARGET_MARKET_URL;
+            }
+            cartPageTimer = null;
+        }, MAX_PAYMENT_TIME);
+    }
 
     // 检查是否在目标市场页面
     const isTargetMarket = window.location.href === TARGET_MARKET_URL ||
@@ -1280,11 +1355,7 @@ $(document).ready(function () {
     if (isTargetMarket) {
         console.log('✅ 在目标市场页面');
         isMarketPage = true;
-
-        // 启动定期检查
         startPeriodicCheck();
-
-        // 延迟点击实时按钮
         setTimeout(clickLiveButton, 2000);
     } else {
         console.log('ℹ️ 不在目标市场页面');
@@ -1344,8 +1415,20 @@ $(document).ready(function () {
     }
 });
 
-console.log('✅ content-script 加载完成');
-console.log('🔧 调试命令:');
-console.log('  window.__debugMatch()   - 匹配调试');
-console.log('  window.__getStatus()    - 查看状态');
-console.log('  window.__forceCheckLive() - 强制检查实时按钮');
+// ====================== 更新状态查询工具 ======================
+
+window.__getStatus = function() {
+    return {
+        isMarketPage: isMarketPage,
+        isLiveEnabled: isLiveEnabled,
+        isCartPage: isCartPage,
+        cartPageStartTime: cartPageStartTime,
+        cartTimeRemaining: isCartPage && cartPageStartTime ?
+            Math.max(0, (MAX_PAYMENT_TIME - (Date.now() - cartPageStartTime)) / 1000) : 0,
+        isInPaymentPage: isInPaymentPage,
+        paymentStartTime: paymentStartTime,
+        isInCheckout: isInCheckout,
+        currentUrl: window.location.href,
+        targetUrl: TARGET_MARKET_URL
+    };
+};
