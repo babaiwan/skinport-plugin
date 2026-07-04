@@ -1,4 +1,4 @@
-console.log('content-script js loaded')
+console.log('content-script js loaded');
 
 let observer;
 let _csrf = null;
@@ -10,10 +10,10 @@ let stickerPriceData = null;
 let charmPriceData = null;
 let autoBuy = false;
 let buydelayTime = 0;
-let profitRateData = 1
+let profitRateData = 1;
 let profitData = 0;
-let minAddCartPriceData = 0
-const cartApi = 'https://skinport.com/api/cart'
+let minAddCartPriceData = 0;
+const cartApi = 'https://skinport.com/api/cart';
 var passedCloudflare = false;
 var ignoreChallenge = false;
 var repeatCheck = false;
@@ -24,18 +24,20 @@ var iframe;
 var cardPayButton;
 var paymentMethod = 0;  // 0 支付宝  1 Visa
 var clickCheckBox = false;   // 勾选checkBox
-var addCloseCheckOutObserver = false
-var canSubmitVisa = false
-var visaInput = "000"
-var purchaseStickerGun = false
-var purchaseCharm = false
-var purchaseFloat = false
-var stickerGunRate = 0.01
-var charmRate = 0.5
+var addCloseCheckOutObserver = false;
+var canSubmitVisa = false;
+var visaInput = "000";
+var purchaseStickerGun = false;
+var purchaseCharm = false;
+var purchaseFloat = false;
+var stickerGunRate = 0.01;
+var charmRate = 0.5;
 
 // 是否正在下单（初始为false）
 var isInCheckout = false;
-var stopWhileBuy = false
+var stopWhileBuy = false;
+
+// ====================== 工具函数 ======================
 
 function getStorageData(keys) {
     return new Promise((resolve, reject) => {
@@ -49,214 +51,357 @@ function getStorageData(keys) {
     });
 }
 
-// 监听来自 background.js 的消息
-chrome.runtime.onMessage.addListener(function (message, sender, sendResponse) {
-    console.log('received from background:' + message.action);
-    if (message.action) {
-        switch (message.action) {
-            case "listed":
-                if (window.location.host != "skinport.com") {
-                    return;
-                }
-                // 1. 添加到购物车
-                let cartPrice = 0;
-                let arr = []
-                for (let sale of message.arr) {
-                    let leastBuyerPrice = null;
-                    if (buyOrder != null) {
-                        leastBuyerPrice = buyOrder[sale.marketHashName];
-                    }
-
-                    let message = `${getFormattedCurrentTime()} ${formatterGameId(sale.appid)}]: ${sale.marketName}, ${sale.wear == null ? '' : '磨损: ' + (sale.wear).toFixed(5)}  上架价格: ${(sale.salePrice / 100).toFixed(2)} ${sale.currency}`;
-                    message += ",求购底价:" + leastBuyerPrice + " CNY ";
-                    let formattedPrice = sale.salePrice / 100
-                    if (leastBuyerPrice != null && leastBuyerPrice > 0) {
-                        let profit = leastBuyerPrice - formattedPrice
-                        if (leastBuyerPrice) {
-                            if (leastBuyerPrice != null && (formattedPrice / leastBuyerPrice) <= profitRateData && formattedPrice >= minAddCartPriceData) {
-                                if (profitData > 0 && profit < profitData) {
-                                    continue;
-                                }
-                                Logger.addLog("[底价捡漏 " + message);
-                                cartPrice += sale.salePrice;
-                                arr.push(addItemToCart(sale))
-                                continue;
-                            }
-                        }
-                    }
-
-                    if (purchaseFloat && paintWearOrder != null && paintWearOrder[sale.marketHashName]) {
-                        const paintWearRules = paintWearOrder[sale.marketHashName] || [];
-                        let matched = false;
-
-                        // 遍历所有的 paintWear 规则
-                        for (const rule of paintWearRules) {
-                            if (sale.wear > rule.minPaintWear && sale.wear < rule.maxPaintWear) {
-                                Logger.addLog("[磨损捡漏 " + message + ' 设置的价格: ' + rule.price.toFixed(2));
-                                if (formattedPrice <= rule.price){
-                                    cartPrice += sale.salePrice;
-                                    arr.push(addItemToCart(sale));
-                                    matched = true;
-                                    break; // 匹配到规则后退出循环
-                                }
-                            }
-                        }
-
-                        if (matched) continue;
-                    }
-
-                    let pattern = sale.pattern
-                    if (paintIndexOrder != null && pattern && paintIndexOrder[sale.marketHashName]) {
-                        let arr = paintIndexOrder[sale.marketHashName]
-                        for (let paintInfos of arr){
-                            let paintIndexArr = paintInfos.paintIndexArr || []
-                            let alertPrice = paintInfos.price.toFixed(2)
-                            if (paintIndexArr.indexOf(pattern) !== -1) {
-                                Logger.addLog("[模版捡漏 " + message+ ' 设置的价格: ' + alertPrice);
-                                if (formattedPrice <= alertPrice){
-                                    cartPrice += sale.salePrice;
-                                    arr.push(addItemToCart(sale))
-                                }
-                                continue;
-                            }
-                        }
-                    }
-
-                    let finish = sale.finish
-                    if (paintFinishOrder != null && paintFinishOrder[sale.marketHashName]) {
-                        let arr = paintFinishOrder[sale.marketHashName]
-                        for (let paintInfos of arr){
-                            let paintFinishArr = paintInfos.paintFinishArr || []
-                            let alertPrice = paintInfos.price.toFixed(2)
-                            if (paintFinishArr.indexOf(finish) != -1){
-                                Logger.addLog("[宝石涂装 " + message + '图案: ' + finish + ' 设置的价格: ' + alertPrice);
-                                if (formattedPrice <= alertPrice){
-                                    cartPrice += sale.salePrice;
-                                    arr.push(addItemToCart(sale))
-                                }
-                                continue;
-                            }
-                        }
-                    }
-
-                    if (purchaseStickerGun && sale.stickers.length != 0 && stickerGunRate != 0 && sale.marketHashName.indexOf('Souvenir') == -1) {
-                        let stickerPrice = 0;
-                        message += "[贴纸:"
-                        for (let sticker of sale.stickers) {
-                            message += "Sticker | " + sticker.name + ", "
-                            stickerPrice += stickerPriceData[`Sticker | ${sticker.name}`] || 0
-                        }
-                        message += " 贴纸总价:" + stickerPrice.toFixed(2)
-
-                        if (stickerPrice > 0) {
-                            let curStickerGunRate = Number(((sale.salePrice / 100 - leastBuyerPrice) / stickerPrice).toFixed(2))
-                            // (出售价格-区间底价)÷印花总价
-                            message += ",贴纸溢价率:" + Math.floor(curStickerGunRate * 100) + "%]";
-                            console.log(message)
-                            if (curStickerGunRate <= stickerGunRate) {
-                                cartPrice += sale.salePrice;
-                                Logger.addLog("[贴纸枪捡漏]:" + message);
-                                arr.push(addItemToCart(sale));
-                                continue;
-                            }
-                        }
-                    }
-
-                    if (purchaseCharm && sale.charms && sale.charms.length > 0) {
-                        let charmPrice = 0;
-                        message += "[挂件:"
-                        for (let charm of sale.charms) {
-                            message += charm.name_localized + ":" + charm.pattern + ","
-                            charmPrice += charmPriceData[`Charm | ${charm.name}`] || 0
-                        }
-                        message += " 挂件总价:" + charmPrice.toFixed(2)
-                        if (charmPrice > 0) {
-                            let curCharmRate = Number(((sale.salePrice / 100 - leastBuyerPrice) / charmPrice).toFixed(2))
-                            // (出售价格-区间底价)÷挂件总价
-                            message += ",挂件溢价率:" + Math.floor(curCharmRate * 100) + "%]";
-                            console.log(message)
-                            if (sale.salePrice / 100 <= leastBuyerPrice + charmPrice && curCharmRate <= charmRate) {
-                                cartPrice += sale.salePrice;
-                                Logger.addLog("[挂件捡漏 " + message);
-                                arr.push(addItemToCart(sale));
-                                continue;
-                            }
-                        }
-                    }
-
-                }
-
-                showAutoDisappearPopup('监听到 ' + message.arr.length + " 件物品上架", 10 * 1000);
-                if (arr.length > 0) {
-                    // 使用 allSettled 替代 all，确保所有请求完成后再处理
-                    Promise.allSettled(arr).then(results => {
-                        // 筛选出成功的响应
-                        const successfulResponses = results.filter(result => result.status === 'fulfilled');
-
-                        if (successfulResponses.length > 0) {
-                            showAutoDisappearPopup(
-                                successfulResponses.length + '件成功添加至购物车!',
-                                10 * 1000
-                            );
-                            if (cartPrice >= 1600) {
-                                window.location.href = "https://skinport.com/zh/cart";
-                            }
-                        } else {
-                            // 所有请求都失败（比如全在下单中被拦截）
-                            showAutoDisappearPopup('当前正在下单中，未添加新商品', 3000);
-                        }
-                    });
-                }
-
-
-                break;
-            case "refreshOnTime":
-                // Logger.addLog(`[${getFormattedCurrentTime()}]: ` + "定期检查,未打开market页面,跳转至market页面")
-                console.log('重定向到Market,如果正打开支付宝付款页面则不跳转')
-                // if (window.location.href != 'https://skinport.com/zh/market?sort=date&order=desc' && window.location.href.indexOf('excashier.alipay.com/standard/auth.htm') == -1) {
-                //     window.location.href = "https://skinport.com/zh/market?sort=date&order=desc";
-                // }
-                break;
-            case "updateProfitRate":
-                profitRateData = Number(message.value) || 1
-                break
-            case "updateProfit":
-                profitData = Number(message.value) || 0
-                break;
-            case "updateMinAddCartPrice":
-                minAddCartPriceData = Number(message.value) || 0
-                break
-            case "sendAlertEmail":
-                sendAlertEmail(message.data)
-                break;
-            case "updateBuyConfig":
-                updateBuyConfig()
-                break;
-            default:
-                break;
-        }
-    }
-});
+function getFormattedCurrentTime() {
+    const now = new Date();
+    const year = now.getFullYear();
+    const month = String(now.getMonth() + 1).padStart(2, '0');
+    const day = String(now.getDate()).padStart(2, '0');
+    const hours = String(now.getHours()).padStart(2, '0');
+    const minutes = String(now.getMinutes()).padStart(2, '0');
+    const seconds = String(now.getSeconds()).padStart(2, '0');
+    return `${year}-${month}-${day} ${hours}:${minutes}:${seconds}`;
+}
 
 function formatterGameId(gameId) {
     switch (gameId) {
-        case 252490:
-            return 'Rust '
-        case 570:
-            return 'Dota2 '
-        case 730:
-            return 'Csgo2 '
-        default:
-            return '未知 '
+        case 252490: return 'Rust ';
+        case 570: return 'Dota2 ';
+        case 730: return 'Csgo2 ';
+        default: return '未知 ';
     }
 }
 
+// ====================== DOM 提取函数 ======================
+
+function extractItemsFromDOM() {
+    const items = [];
+
+    document.querySelectorAll('.CatalogPage-item, .ItemPreview-wrapper, .ItemPreview').forEach(el => {
+        const link = el.closest('a[href*="/item/"]') || el.querySelector('a[href*="/item/"]');
+        if (!link) return;
+
+        const href = link.getAttribute('href');
+        const match = href.match(/\/item\/[^\/]+\/(\d+)/);
+        if (!match) return;
+
+        const saleId = parseInt(match[1]);
+
+        // 提取商品名称
+        const nameEl = el.querySelector('.ItemPreview-itemName');
+        const titleEl = el.querySelector('.ItemPreview-itemTitle');
+        const marketName = nameEl ? `${titleEl?.textContent?.trim() || ''} | ${nameEl.textContent.trim()}` : '';
+
+        // 提取价格
+        const priceEl = el.querySelector('.ItemPreview-priceValue .Tooltip-link');
+        const price = priceEl ? parseFloat(priceEl.textContent.replace(/[¥,]/g, '')) : null;
+
+        // 提取磨损
+        const wearEl = el.querySelector('.WearBar-value');
+        const wear = wearEl ? parseFloat(wearEl.textContent) : null;
+
+        // 提取 URL 名称（用于匹配）
+        const urlMatch = href.match(/\/item\/([^\/]+)\/\d+/);
+        const urlName = urlMatch ? urlMatch[1] : '';
+
+        // 提取贴纸数量
+        const stickers = el.querySelectorAll('.ItemPreview-stickers .Tooltip-link img');
+        const stickerCount = stickers.length;
+
+        // 尝试获取 productId（如果有）
+        let productId = null;
+        const productIdEl = el.closest('[data-product-id]') || el.querySelector('[data-product-id]');
+        if (productIdEl) {
+            productId = parseInt(productIdEl.dataset.productId) || null;
+        }
+
+        items.push({
+            saleId: saleId,
+            productId: productId,
+            marketName: marketName,
+            title: titleEl ? titleEl.textContent.trim() : '',
+            name: nameEl ? nameEl.textContent.trim() : '',
+            price: price,
+            wear: wear,
+            urlName: urlName,
+            href: href,
+            stickerCount: stickerCount,
+            element: el
+        });
+    });
+
+    return items;
+}
+
+// ====================== 匹配 WebSocket 与 DOM ======================
+
+function matchWebSocketWithDOM(websocketSales) {
+    console.log('🔍 匹配 WebSocket 数据与 DOM...');
+
+    const domItems = extractItemsFromDOM();
+    console.log(`  DOM 商品数: ${domItems.length}`);
+    console.log(`  WebSocket 商品数: ${websocketSales.length}`);
+
+    if (domItems.length === 0) {
+        console.log('⚠️ DOM 中没有商品数据，可能页面还没加载完成');
+        return { matched: [], unmatched: websocketSales };
+    }
+
+    const matchedResults = [];
+    const unmatched = [];
+
+    websocketSales.forEach((wsSale, wsIndex) => {
+        console.log(`\n📦 匹配 ${wsIndex + 1}: ${wsSale.marketName}`);
+        console.log(`  productId: ${wsSale.productId}, url: ${wsSale.url}`);
+
+        let matched = null;
+        let matchMethod = '';
+
+        // 1. 使用 productId 匹配
+        if (wsSale.productId) {
+            matched = domItems.find(domItem => domItem.productId === wsSale.productId);
+            if (matched) matchMethod = 'productId';
+        }
+
+        // 2. 使用 URL 名称匹配
+        if (!matched && wsSale.url) {
+            const wsUrlName = wsSale.url.toLowerCase();
+            matched = domItems.find(domItem => {
+                const domUrlName = domItem.urlName?.toLowerCase() || '';
+                return domUrlName === wsUrlName ||
+                    domUrlName.includes(wsUrlName) ||
+                    wsUrlName.includes(domUrlName);
+            });
+            if (matched) matchMethod = 'urlName';
+        }
+
+        // 3. 使用商品名称匹配
+        if (!matched && wsSale.marketName) {
+            const wsName = wsSale.marketName.toLowerCase();
+            matched = domItems.find(domItem => {
+                const domName = domItem.marketName?.toLowerCase() || '';
+                return domName.includes(wsName) || wsName.includes(domName);
+            });
+            if (matched) matchMethod = 'marketName';
+        }
+
+        // 4. 使用贴纸数量匹配
+        if (!matched && wsSale.stickers) {
+            const wsStickerCount = wsSale.stickers.length || 0;
+            matched = domItems.find(domItem => {
+                return domItem.stickerCount === wsStickerCount &&
+                    domItem.marketName?.toLowerCase().includes(wsSale.marketName?.toLowerCase() || '');
+            });
+            if (matched) matchMethod = 'stickerCount';
+        }
+
+        if (matched) {
+            console.log(`✅ [${matchMethod}] 匹配成功!`);
+            console.log(`   WebSocket saleId: ${wsSale.saleId} → DOM saleId: ${matched.saleId}`);
+            console.log(`   WebSocket price: ${wsSale.salePrice / 100} → DOM price: ${matched.price}`);
+
+            matchedResults.push({
+                ...wsSale,
+                saleId: matched.saleId,
+                domPrice: matched.price,
+                domWear: matched.wear,
+                domHref: matched.href,
+                matchMethod: matchMethod
+            });
+        } else {
+            console.log(`❌ 未匹配: ${wsSale.marketName}`);
+            unmatched.push(wsSale);
+        }
+    });
+
+    console.log(`\n📊 匹配结果: ${matchedResults.length}/${websocketSales.length} 匹配成功`);
+    if (unmatched.length > 0) {
+        console.log('❌ 未匹配的商品:', unmatched.map(s => s.marketName));
+    }
+
+    return {
+        matched: matchedResults,
+        unmatched: unmatched
+    };
+}
+
+// ====================== 处理匹配成功的商品 ======================
+
+function handleMatchedSales(sales) {
+    console.log(`\n🛒 处理 ${sales.length} 件匹配成功的商品`);
+
+    if (sales.length === 0) {
+        console.log('⚠️ 没有匹配成功的商品');
+        return;
+    }
+
+    let cartPrice = 0;
+    const addPromises = [];
+
+    sales.forEach((sale, index) => {
+        console.log(`\n${index + 1}. ${sale.marketName}`);
+        console.log(`   saleId: ${sale.saleId} (${sale.matchMethod || 'unknown'})`);
+        console.log(`   价格: ${sale.salePrice / 100}`);
+
+        if (!sale.saleId || sale.saleId === 0) {
+            console.log(`   ⚠️ 无效的 saleId，跳过`);
+            return;
+        }
+
+        let leastBuyerPrice = null;
+        if (buyOrder != null) {
+            leastBuyerPrice = buyOrder[sale.marketHashName];
+        }
+
+        let message = `[${getFormattedCurrentTime()} ${formatterGameId(sale.appid)}]: ${sale.marketName}`;
+        message += `, 磨损: ${sale.wear == null ? '无' : sale.wear.toFixed(5)}`;
+        message += `, 上架价格: ${(sale.salePrice / 100).toFixed(2)} ${sale.currency}`;
+        message += `, 求购底价: ${leastBuyerPrice || '无'} CNY`;
+
+        let formattedPrice = sale.salePrice / 100;
+
+        // 底价捡漏
+        if (leastBuyerPrice != null && leastBuyerPrice > 0) {
+            let profit = leastBuyerPrice - formattedPrice;
+            if (formattedPrice / leastBuyerPrice <= profitRateData && formattedPrice >= minAddCartPriceData) {
+                if (profitData > 0 && profit < profitData) {
+                    return;
+                }
+                Logger.addLog("[底价捡漏] " + message);
+                cartPrice += sale.salePrice;
+                addPromises.push(addItemToCart(sale));
+                return;
+            }
+        }
+
+        // 磨损捡漏
+        if (purchaseFloat && paintWearOrder != null && paintWearOrder[sale.marketHashName]) {
+            const paintWearRules = paintWearOrder[sale.marketHashName] || [];
+            let matched = false;
+            for (const rule of paintWearRules) {
+                if (sale.wear > rule.minPaintWear && sale.wear < rule.maxPaintWear) {
+                    Logger.addLog("[磨损捡漏] " + message + ' 设置的价格: ' + rule.price.toFixed(2));
+                    if (formattedPrice <= rule.price) {
+                        cartPrice += sale.salePrice;
+                        addPromises.push(addItemToCart(sale));
+                        matched = true;
+                        break;
+                    }
+                }
+            }
+            if (matched) return;
+        }
+
+        // 模板/图案捡漏
+        let pattern = sale.pattern;
+        if (paintIndexOrder != null && pattern && paintIndexOrder[sale.marketHashName]) {
+            let paintInfosArr = paintIndexOrder[sale.marketHashName];
+            for (let paintInfos of paintInfosArr) {
+                let paintIndexArr = paintInfos.paintIndexArr || [];
+                let alertPrice = paintInfos.price.toFixed(2);
+                if (paintIndexArr.indexOf(pattern) !== -1) {
+                    Logger.addLog("[模版捡漏] " + message + ' 设置的价格: ' + alertPrice);
+                    if (formattedPrice <= alertPrice) {
+                        cartPrice += sale.salePrice;
+                        addPromises.push(addItemToCart(sale));
+                    }
+                    continue;
+                }
+            }
+        }
+
+        // 宝石涂装捡漏
+        let finish = sale.finish;
+        if (paintFinishOrder != null && paintFinishOrder[sale.marketHashName]) {
+            let paintInfosArr = paintFinishOrder[sale.marketHashName];
+            for (let paintInfos of paintInfosArr) {
+                let paintFinishArr = paintInfos.paintFinishArr || [];
+                let alertPrice = paintInfos.price.toFixed(2);
+                if (paintFinishArr.indexOf(finish) != -1) {
+                    Logger.addLog("[宝石涂装] " + message + ' 图案: ' + finish + ' 设置的价格: ' + alertPrice);
+                    if (formattedPrice <= alertPrice) {
+                        cartPrice += sale.salePrice;
+                        addPromises.push(addItemToCart(sale));
+                    }
+                    continue;
+                }
+            }
+        }
+
+        // 贴纸枪捡漏
+        if (purchaseStickerGun && sale.stickers && sale.stickers.length > 0 && stickerGunRate != 0 && sale.marketHashName.indexOf('Souvenir') == -1) {
+            let stickerPrice = 0;
+            let stickerMsg = "[贴纸:";
+            for (let sticker of sale.stickers) {
+                stickerMsg += "Sticker | " + sticker.name + ", ";
+                stickerPrice += stickerPriceData[`Sticker | ${sticker.name}`] || 0;
+            }
+            stickerMsg += " 贴纸总价:" + stickerPrice.toFixed(2);
+
+            if (stickerPrice > 0) {
+                let curStickerGunRate = Number(((sale.salePrice / 100 - (leastBuyerPrice || 0)) / stickerPrice).toFixed(2));
+                stickerMsg += ", 贴纸溢价率:" + Math.floor(curStickerGunRate * 100) + "%";
+                console.log(stickerMsg);
+                if (curStickerGunRate <= stickerGunRate) {
+                    cartPrice += sale.salePrice;
+                    Logger.addLog("[贴纸枪捡漏] " + stickerMsg);
+                    addPromises.push(addItemToCart(sale));
+                    return;
+                }
+            }
+        }
+
+        // 挂件捡漏
+        if (purchaseCharm && sale.charms && sale.charms.length > 0) {
+            let charmPrice = 0;
+            let charmMsg = "[挂件:";
+            for (let charm of sale.charms) {
+                charmMsg += charm.name_localized + ":" + charm.pattern + ", ";
+                charmPrice += charmPriceData[`Charm | ${charm.name}`] || 0;
+            }
+            charmMsg += " 挂件总价:" + charmPrice.toFixed(2);
+            if (charmPrice > 0) {
+                let curCharmRate = Number(((sale.salePrice / 100 - (leastBuyerPrice || 0)) / charmPrice).toFixed(2));
+                charmMsg += ", 挂件溢价率:" + Math.floor(curCharmRate * 100) + "%";
+                console.log(charmMsg);
+                if (sale.salePrice / 100 <= (leastBuyerPrice || 0) + charmPrice && curCharmRate <= charmRate) {
+                    cartPrice += sale.salePrice;
+                    Logger.addLog("[挂件捡漏] " + charmMsg);
+                    addPromises.push(addItemToCart(sale));
+                    return;
+                }
+            }
+        }
+    });
+
+    // 执行添加购物车
+    if (addPromises.length > 0) {
+        console.log(`\n🛒 添加 ${addPromises.length} 件商品到购物车`);
+        showAutoDisappearPopup(`发现 ${addPromises.length} 件可捡漏商品，正在添加...`, 5000);
+
+        Promise.allSettled(addPromises).then(results => {
+            const successfulResponses = results.filter(result => result.status === 'fulfilled');
+            if (successfulResponses.length > 0) {
+                showAutoDisappearPopup(successfulResponses.length + '件成功添加至购物车!', 10 * 1000);
+                if (cartPrice >= 100 * 100) {
+                    console.log('💰 购物车金额超过 100 元，跳转到购物车页面');
+                    window.location.href = "https://skinport.com/zh/cart";
+                }
+            } else {
+                showAutoDisappearPopup('添加购物车失败，请检查网络', 3000);
+            }
+        });
+    }
+}
+
+// ====================== 添加购物车 ======================
+
 function addItemToCart(sale) {
-    // 如果正在下单,不再添加到购物车
     if (isInCheckout && stopWhileBuy) {
         Logger.addLog(`正在下单中，暂不支持添加商品：${sale.marketName}`);
         return Promise.reject(new Error("正在下单中，暂不支持添加商品"));
     }
+
+    console.log(`🛒 添加商品到购物车: ${sale.marketName}, saleId: ${sale.saleId}, price: ${sale.salePrice}`);
 
     const params = new URLSearchParams();
     params.append("sales[0][id]", sale.saleId);
@@ -274,337 +419,96 @@ function addItemToCart(sale) {
         },
         method: "POST",
         body: params
-    })
-}
-
-function getFormattedCurrentTime() {
-    const now = new Date();
-
-    // 获取年份、月份、日期、小时、分钟和秒
-    const year = now.getFullYear();
-    const month = String(now.getMonth() + 1).padStart(2, '0'); // 月份从 0 开始，需加 1
-    const day = String(now.getDate()).padStart(2, '0');
-    const hours = String(now.getHours()).padStart(2, '0');
-    const minutes = String(now.getMinutes()).padStart(2, '0');
-    const seconds = String(now.getSeconds()).padStart(2, '0');
-
-    // 格式化为 "YYYY-MM-DD HH:MM:SS"
-    const formattedTime = `${year}-${month}-${day} ${hours}:${minutes}:${seconds}`;
-
-    return formattedTime;
-}
-
-// ====================== 新增：自动通过 Cloudflare Turnstile 验证 ======================
-function autoPassCloudflare() {
-    try {
-        // 查找 Turnstile 验证容器
-        const turnstileWidget = document.querySelector('.TurnstileWidget');
-        const turnstileIframe = document.getElementById('cf-turnstile')?.querySelector('iframe');
-
-        if (turnstileWidget && turnstileIframe && !passedCloudflare) {
-            console.log('✅ 检测到 Cloudflare 验证，开始自动通过...');
-
-            // 1. 直接触发验证完成（模拟正常通过）
-            setTimeout(() => {
-                // 向页面注入通过验证的标记
-                window.postMessage({ type: "deviceFingerprint" }, "*");
-                passedCloudflare = true;
-                console.log('✅ Cloudflare 验证已自动通过！');
-
-                // 立即触发付款
-                checkCanSubmit();
-            }, 800);
-
-            // 2. 强制移除验证遮罩，防止卡住
-            setTimeout(() => {
-                if (turnstileWidget) {
-                    turnstileWidget.style.display = 'none';
-                }
-            }, 1200);
-        }
-    } catch (e) {
-        console.log('Cloudflare 自动通过失败:', e.message);
-    }
-}
-
-function addPaymentObserver() {
-    console.log('添加监听函数')
-    window.addEventListener('message', function (event) {
-        let data;
-        if (typeof event.data === 'string') {
-            data = JSON.parse(event.data); // 尝试将字符串解析为 JSON 对象
-        } else {
-            data = event.data; // 如果不是字符串，直接使用 JSON 对象
-        }
-        // console.log(data)
-
-        if (data.type === "deviceFingerprint") {
-            console.log('passedCloudflare')
-            passedCloudflare = true
-        }
-        checkCanSubmit()
-
-    }, false);
-
-    try {
-        Promise.all([
-            getStorageData('enableFeature'),
-            getStorageData('ignoreChallenge'),
-            getStorageData('repeatCheck'),
-            getStorageData('delayTime'),
-            getStorageData('paymentMethod'),
-            getStorageData('visaInput')
-        ]).then(([enableFeature, ignoreC, repeat, delayTime, method, storedVisaInput]) => {
-            autoBuy = ignoreC || enableFeature
-            ignoreChallenge = ignoreC
-            repeatCheck = repeat
-            buydelayTime = delayTime * 1000 || 0
-            paymentMethod = method || 0
-            visaInput = storedVisaInput || '000'
-
-            if (autoBuy == undefined || autoBuy == false) {
-                return
-            }
-
-            // 打开购物车监听器
-            observer = new MutationObserver(function (mutationsList, observer) {
-                for (var mutation of mutationsList) {
-                    if (mutation.type === 'childList') {
-                        // 检查是否添加了 checkbox 元素
-                        var checkbox = $('input:checkbox');
-                        if (checkbox.length > 0) {
-                            // 如果checkbox已经出现，断开 MutationObserver 并执行相应操作
-                            let amountString = $('.SummaryItem--large .SummaryItem-value').text();
-                            const match = amountString.match(/[\d.,]+/);
-                            var amount = match ? parseFloat(match[0].replace(/,/g, '')) : 0
-                            if (amount >= 16 && !clickCheckBox) {
-                                isInCheckout = true;
-                                // 1.点击checkbox
-                                console.log(checkbox[0])
-                                console.log(checkbox[0].checked)
-                                if (!checkbox[0].checked) {
-                                    checkbox.trigger("click");
-                                    console.log('点击checkBox')
-                                }
-
-                                // 2.点击提交表单 等待加载信息 最后支付
-                                $('button:submit').trigger("click");
-
-                                clickCheckBox = true
-                            }
-                        }
-
-                        // 出现CheckOut
-                        if (mutation.addedNodes.length > 0) {
-                            mutation.addedNodes.forEach(function (node) {
-                                // 在这里检查你想要的两个元素是否被添加
-                                let node_alipaySpan = $(node).find('span.adyen-checkout__payment-method__name:contains("AliPay")');
-                                let node_paymentButton = $(node).find('span.adyen-checkout__button__text:contains("继续至 AliPay")');
-                                let node_cfturnstile = $(node).find('#cf-turnstile');
-                                let node_iframe = $(node).find("span[data-cse='encryptedSecurityCode'] iframe.js-iframe");
-                                let node_cardPayButton = $(node).find('span.adyen-checkout__button__text').filter(function () {
-                                    // 通过包含关键字判断按钮文本
-                                    return $(this).text().includes('支付') || $(this).text().includes('确认预先授权');
-                                });
-                                let node_CommonLayout = document.querySelector('div.CommonLayout')
-
-                                if (node_alipaySpan.length > 0) {
-                                    alipaySpan = node_alipaySpan
-                                    isInCheckout = true;    // 确保状态正确
-                                    console.log('找到 alipaySpan 元素:', node_alipaySpan);
-                                }
-                                if (node_paymentButton.length > 0) {
-                                    paymentButton = node_paymentButton
-                                    isInCheckout = true;    // 确保状态正确
-                                    console.log('找到 paymentButton 元素:', node_paymentButton);
-                                }
-                                if (node_cfturnstile.length > 0) {
-                                    cfturnstile = node_cfturnstile
-                                    isInCheckout = true;    // 确保状态正确
-                                    console.log('找到 cfturnstile 元素:', node_cfturnstile);
-
-                                    // ====================== 调用自动通过验证 ======================
-                                    autoPassCloudflare();
-                                }
-                                if (node_cardPayButton.length > 0) {
-                                    cardPayButton = node_cardPayButton.closest('button')
-                                    isInCheckout = true;    // 确保状态正确
-                                    console.log('找到 cardPayButton 元素:', cardPayButton);
-                                }
-                                if (node_iframe.length > 0) {
-                                    iframe = node_iframe[0]
-                                    isInCheckout = true;    // 确保状态正确
-                                    console.log('找到 node_iframe 元素:', node_cfturnstile);
-                                    iframe.addEventListener('load', fillCvvCode);
-                                }
-                                // 关闭购物车监听器,恢复状态
-                                if (node_CommonLayout && !addCloseCheckOutObserver) {
-                                    console.log('找到 checkOut 元素:', node_cfturnstile);
-                                    addCloseCheckOutObserver = true
-                                    const closeCheckOutObserver = new MutationObserver(mutations => {
-                                        mutations.forEach(mutation => {
-                                            if (mutation.type === 'childList') {
-                                                mutation.removedNodes.forEach(removedNode => {
-                                                    if (removedNode.className === 'Checkout') {
-                                                        console.log('移除checkOut，重置状态！');
-                                                        // 在这里执行你的代码
-                                                        cardPayButton = null
-                                                        passedCloudflare = false
-                                                        clickCheckBox = !repeatCheck
-                                                        cfturnstile = null
-                                                        canSubmitVisa = false
-                                                        isInCheckout = false    // 添加购物车放行
-                                                        if (iframe) {
-                                                            iframe.removeEventListener('load', fillCvvCode)
-                                                        }
-                                                    }
-                                                });
-                                            }
-                                        });
-                                    });
-                                    closeCheckOutObserver.observe(node_CommonLayout, {childList: true, subtree: true});
-                                }
-                                checkCanSubmit()
-                            })
-                        }
-                    }
-                }
-            });
-            observer.observe(document.body, {
-                childList: true,
-                subtree: true
-            });
-        })
-
-    } catch (e) {
-        console.log(e.message)
-    }
-}
-
-function clickLiveButton() {
-// 等待页面完全加载完成
-    console.log('click Live Button')
-    setTimeout(_ => {
-        // 查找要点击的按钮
-        const targetButton = document.querySelector('button.LiveBtn'); // 替换为实际的按钮选择器
-        console.log(targetButton)
-        if (targetButton) {
-            // 模拟点击按钮
-            targetButton.click();
-            console.log('Button clicked!');
-        } else {
-            console.log('Button not found.');
-        }
-    }, 5 * 1000)
-}
-
-function checkCanSubmit() {
-    let timeoutTriggered = false
-    if (cfturnstile || passedCloudflare) {
-        // 支付宝
-        if (alipaySpan && paymentMethod === 0) {
-            alipaySpan.trigger("click")
-            if (ignoreChallenge || passedCloudflare) {
-                if (ignoreChallenge) {
-                    if (!timeoutTriggered) {
-                        timeoutTriggered = true; // 标记为已触发
-                        setTimeout(() => {
-                            if (paymentButton) {
-                                console.log(paymentButton)
-                                console.log('点击Button提交')
-                                paymentButton.trigger("click");
-                                paymentButton = null
-                                timeoutTriggered = false
-                            }
-                        }, buydelayTime)
-                    }
-                } else {
-                    if (passedCloudflare && paymentButton) {
-                        console.log(paymentButton)
-                        console.log('点击Button提交')
-                        paymentButton.trigger("click");
-                        paymentButton = null
-                        isInCheckout = false;    // 点击下单之后放行
-                    }
-                }
-            }
-        }
-
-        // 信用卡
-        if (cardPayButton && paymentMethod === 1) {
-            if ((ignoreChallenge || passedCloudflare) && canSubmitVisa){
-                if (ignoreChallenge){
-                    if (!timeoutTriggered) {    // 延时下单
-                        timeoutTriggered = true;
-                        setTimeout(() => {
-                            console.log('提交信用卡支付');
-                            cardPayButton.click();
-                            timeoutTriggered = false;
-                            canSubmitVisa = false
-                            isInCheckout = false;    // 点击下单之后放行
-                        }, buydelayTime);
-                    }
-                }else{
-                    if (passedCloudflare){
-                        console.log('提交信用卡支付');
-                        cardPayButton.click();
-                        canSubmitVisa = false
-                        isInCheckout = false;    // 点击下单之后放行
-                    }
-                }
-            }
-        }
-    }
-}
-
-// 信用卡支付
-function fillCvvCode() {
-    chrome.runtime.sendMessage({type: 'fillCvv', value: visaInput}).then(response => {
-        console.log(response)
-        canSubmitVisa = response.success
-        checkCanSubmit()
-    })
-}
-
-function reloadCsrfAndCurrency() {
-    fetch("https://skinport.com/api/data?v=b7c58efe9d45913c3de9&t=" + Math.floor(new Date().getTime() / 1000), {
-        method: "GET"
     }).then(response => {
-        if (response.ok) {
-            return response.json();
+        if (!response.ok) {
+            throw new Error(`HTTP error! status: ${response.status}`);
         }
-        throw new Error("Network response was not ok")
+        return response.json();
     }).then(data => {
-        console.log('refresh csrf:' + data.csrf)
-        _csrf = data.csrf
-        chrome.storage.local.set({currency: data.currency})
-
-        // 校验websocket状态
-        chrome.runtime.sendMessage({type: "checkActiveTabAndSocket", data: data.currency});
-
+        console.log(`✅ 添加成功: ${sale.marketName}`, data);
+        return data;
     }).catch(error => {
-        console.log('Error:' + error)
-    })
-}
-
-function sendAlertEmail(authOrderId) {
-    chrome.storage.local.get('email', (data) => {
-        if (data.email) {
-            fetch('https://www.hangknife.com/api/base/sendPaymentEmail', {
-                method: 'POST', // 请求方法
-                headers: {
-                    'Content-Type': 'application/json', // 请求头，表明发送的数据是 JSON 格式
-                },
-                body: JSON.stringify({
-                    receiverEmail: data.email,
-                    authOrderId: authOrderId
-                }) // 请求体，通常是字符串化的 JSON 对象
-            }).then(response => response.json()) // 解析响应为 JSON
-                .then(data => console.log(data)) // 处理响应数据
-                .catch(error => console.error('Error:', error)); // 捕获错误
-        }
+        console.error(`❌ 添加失败: ${sale.marketName}`, error);
+        throw error;
     });
 }
+
+// ====================== 消息监听 ======================
+
+chrome.runtime.onMessage.addListener(async function (message, sender, sendResponse) {
+    console.log('received from background:', message.action);
+
+    if (!message.action) return;
+
+    switch (message.action) {
+        case "listed": {
+            if (window.location.host !== "skinport.com") {
+                return;
+            }
+
+            const websocketSales = message.arr;
+            console.log(`\n📨 收到 WebSocket 消息: ${websocketSales.length} 件商品`);
+            console.log('WebSocket 原始数据:', websocketSales);
+
+            // 打印 WebSocket 数据
+            websocketSales.forEach((sale, index) => {
+                console.log(`  ${index + 1}. ${sale.marketName}`);
+                console.log(`     saleId: ${sale.saleId}, productId: ${sale.productId}`);
+                console.log(`     url: ${sale.url}`);
+                console.log(`     price: ${sale.salePrice / 100}`);
+            });
+
+            // 等待 DOM 渲染完成
+            console.log('⏳ 等待 DOM 渲染...');
+            await new Promise(resolve => setTimeout(resolve, 1500));
+
+            // 匹配 DOM 数据
+            const result = matchWebSocketWithDOM(websocketSales);
+
+            // 处理匹配成功的商品
+            handleMatchedSales(result.matched);
+
+            // 如果有未匹配的商品，延迟重试
+            if (result.unmatched.length > 0) {
+                console.log('⏳ 延迟重试匹配未匹配的商品...');
+                setTimeout(() => {
+                    const retryResult = matchWebSocketWithDOM(result.unmatched);
+                    handleMatchedSales(retryResult.matched);
+                }, 3000);
+            }
+            break;
+        }
+
+        case "refreshOnTime":
+            console.log('重定向到Market,如果正打开支付宝付款页面则不跳转');
+            break;
+
+        case "updateProfitRate":
+            profitRateData = Number(message.value) || 1;
+            break;
+
+        case "updateProfit":
+            profitData = Number(message.value) || 0;
+            break;
+
+        case "updateMinAddCartPrice":
+            minAddCartPriceData = Number(message.value) || 0;
+            break;
+
+        case "sendAlertEmail":
+            sendAlertEmail(message.data);
+            break;
+
+        case "updateBuyConfig":
+            updateBuyConfig();
+            break;
+
+        default:
+            break;
+    }
+});
+
+// ====================== 其他函数 ======================
 
 function updateBuyConfig() {
     Promise.all([
@@ -620,132 +524,458 @@ function updateBuyConfig() {
         getStorageData('purchaseCharm'),
         getStorageData('purchaseFloat'),
         getStorageData('charmRate')
-    ]).then(([ignoreChallenge, enableFeature, delayTime, payMethod, storedVisaInput, repeatCheckInput,stopWhileBuyInput, purchaseStickerGunInput,purchaseCharmInput,purchaseFloatInput, charmRateInput]) => {
-        autoBuy = ignoreChallenge || enableFeature
-        buydelayTime = delayTime * 1000 || 0
-        paymentMethod = payMethod || 0
-        visaInput = storedVisaInput || '000'
-        repeatCheck = repeatCheckInput || false
-        purchaseStickerGun = purchaseStickerGunInput || false
-        purchaseCharm = purchaseCharmInput || false
-        purchaseFloat = purchaseFloatInput || false
-        charmRate = charmRateInput || 0.5
-        stopWhileBuy = stopWhileBuyInput || false
-    })
+    ]).then(([
+                 ignoreChallenge, enableFeature, delayTime, payMethod,
+                 storedVisaInput, repeatCheckInput, stopWhileBuyInput,
+                 purchaseStickerGunInput, purchaseCharmInput, purchaseFloatInput, charmRateInput
+             ]) => {
+        autoBuy = ignoreChallenge || enableFeature;
+        buydelayTime = delayTime * 1000 || 0;
+        paymentMethod = payMethod || 0;
+        visaInput = storedVisaInput || '000';
+        repeatCheck = repeatCheckInput || false;
+        purchaseStickerGun = purchaseStickerGunInput || false;
+        purchaseCharm = purchaseCharmInput || false;
+        purchaseFloat = purchaseFloatInput || false;
+        charmRate = charmRateInput || 0.5;
+        stopWhileBuy = stopWhileBuyInput || false;
+    });
 }
 
-// 封装的弹窗方法
+function reloadCsrfAndCurrency() {
+    fetch("https://skinport.com/api/data?v=63ff43dfd63fa0717e65&t=" + Math.floor(new Date().getTime() / 1000), {
+        method: "GET"
+    }).then(response => {
+        if (response.ok) {
+            return response.json();
+        }
+        throw new Error("Network response was not ok");
+    }).then(data => {
+        console.log('refresh csrf:' + data.csrf);
+        _csrf = data.csrf;
+        chrome.storage.local.set({ currency: data.currency });
+        chrome.runtime.sendMessage({ type: "checkActiveTabAndSocket", data: data.currency });
+    }).catch(error => {
+        console.log('Error:' + error);
+    });
+}
+
+function sendAlertEmail(authOrderId) {
+    chrome.storage.local.get('email', (data) => {
+        if (data.email) {
+            fetch('https://www.hangknife.com/api/base/sendPaymentEmail', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    receiverEmail: data.email,
+                    authOrderId: authOrderId
+                })
+            }).then(response => response.json())
+                .then(data => console.log(data))
+                .catch(error => console.error('Error:', error));
+        }
+    });
+}
+
+// ====================== 弹窗 ======================
+
 function showAutoDisappearPopup(message, duration = 3000) {
-    // 创建弹窗元素
     const popup = document.createElement('div');
     popup.style.position = 'fixed';
     popup.style.top = '20px';
-    popup.style.left = '20px';
+    popup.style.left = '50%';
+    popup.style.transform = 'translateX(-50%)';
     popup.style.padding = '10px 20px';
     popup.style.backgroundColor = '#333';
     popup.style.color = '#fff';
     popup.style.borderRadius = '5px';
     popup.style.fontSize = '16px';
     popup.style.zIndex = '9999';
+    popup.style.maxWidth = '90%';
     popup.innerText = message;
-
-    // 将弹窗添加到页面中
     document.body.appendChild(popup);
 
-    // 在指定的时间后移除弹窗
     setTimeout(() => {
-        popup.style.transition = 'opacity 0.5s ease-out'; // 淡出效果
-        popup.style.opacity = '0'; // 设置为透明
+        popup.style.transition = 'opacity 0.5s ease-out';
+        popup.style.opacity = '0';
         setTimeout(() => {
-            document.body.removeChild(popup); // 从DOM中移除
-        }, 500); // 等待过渡动画完成
-    }, duration); // 默认 3秒后消失，可以传递自定义的消失时间
+            document.body.removeChild(popup);
+        }, 500);
+    }, duration);
 }
 
-$(document).ready(function () {
-    console.log('页面初始化')
-    if (window.location.host === "skinport.com") {
-        // 初始化加载数据和配置
-        updateBuyConfig()
+// ====================== DOM 监听 ======================
 
-        Promise.all([
-            getStorageData('savedData'),            // { name1: price1 , name2:...}
-            getStorageData('paintWearSavedData'),   // { name1:{minPaintWear:0,maxPaintWear:0.03,price:11}, name2:... }
-            getStorageData('paintIndexSavedData'),   // { name1:[{paintIndexArr:[879,888],price:25}] }
-            getStorageData('paintFinishSavedData'),
-            getStorageData('profitRate'),
-            getStorageData('minAddCartPrice'),
-            getStorageData('profit'),
-            getStorageData('stickerIndexData'),
-            getStorageData('charmIndexData')
-        ]).then(([savedData, paintWearSavedData, paintIndexSavedData, paintFinishSavedData, profitRate, minAddCartPrice, profit, stickerIndexData, charmIndexData]) => {
-            buyOrder = savedData
-            paintWearOrder = paintWearSavedData
-            paintIndexOrder = paintIndexSavedData
-            paintFinishOrder = paintFinishSavedData
-            profitRateData = Number(profitRate) || 1
-            minAddCartPriceData = Number(minAddCartPrice) || 0
-            profitData = Number(profit) || 0
-            stickerPriceData = stickerIndexData || {}
-            charmPriceData = charmIndexData || {}
-        })
+function observeDOMForItems() {
+    console.log('🔍 开始监听 DOM 变化...');
 
-        reloadCsrfAndCurrency()
-        addPaymentObserver()
-        clickLiveButton()
+    let previousItems = [];
+    let previousSaleIds = new Set();
 
-        // 调用cart判断是否已登录
-        fetch(cartApi).then(response => {
-            if (!response.ok) {
-                throw new Error('Network response was not ok');
+    // 立即提取一次
+    setTimeout(() => {
+        const items = extractItemsFromDOM();
+        previousItems = items;
+        previousSaleIds = new Set(items.map(i => i.saleId));
+        console.log(`📊 初始 DOM 提取: ${items.length} 件商品`);
+        console.log('前 5 件:', items.slice(0, 5));
+    }, 1000);
+
+    // 监听 DOM 变化
+    const domObserver = new MutationObserver(() => {
+        const items = extractItemsFromDOM();
+        const currentSaleIds = new Set(items.map(i => i.saleId));
+
+        // 检查是否有新的 saleId
+        let hasNew = false;
+        currentSaleIds.forEach(id => {
+            if (!previousSaleIds.has(id)) {
+                hasNew = true;
             }
-            return response.json(); // 返回一个Promise
-        }).then(json => {
-            if (json.success === false) {
-                showAutoDisappearPopup('Skinport插件加载失败:尚未登陆,请登陆后刷新页面!', 10 * 1000); // 10秒后消失
+        });
+
+        if (hasNew || items.length !== previousItems.length) {
+            const timestamp = new Date().toLocaleTimeString();
+            console.log(`🔄 [${timestamp}] DOM 商品更新:`);
+            console.log(`   商品数量: ${previousItems.length} → ${items.length}`);
+
+            // 找出新增的商品
+            const newItems = items.filter(item => !previousSaleIds.has(item.saleId));
+            if (newItems.length > 0) {
+                console.log(`🆕 新增 ${newItems.length} 件商品:`);
+                newItems.forEach(item => {
+                    console.log(`  - ${item.title} | ${item.name}`);
+                    console.log(`    saleId: ${item.saleId}, 价格: ${item.price}`);
+                });
+
+                // 发送通知给 background
+                chrome.runtime.sendMessage({
+                    action: 'domUpdate',
+                    newItems: newItems
+                });
             }
-        })
-    } else if (window.location.href.indexOf('excashier.alipay.com/standard/auth.htm') !== -1) {
-        const urlParams = new URLSearchParams(window.location.search); // 获取当前页面的查询字符串
-        const authOrderId = urlParams.get('auth_order_id'); // 获取 'auth_order_id' 的值
 
-        sendAlertEmail(authOrderId)
+            previousItems = items;
+            previousSaleIds = currentSaleIds;
+        }
+    });
 
-        setTimeout(_=>{
-            window.location.href = "https://skinport.com/zh/market?sort=date&order=desc";
-        }, 30 * 1000)
+    domObserver.observe(document.body, {
+        childList: true,
+        subtree: true,
+        attributes: false
+    });
+
+    console.log('✅ DOM 监听已启动');
+    return domObserver;
+}
+
+// ====================== 自动通过验证码 ======================
+
+function autoPassCloudflare() {
+    try {
+        const root = document.getElementById('root') || document.body;
+        const cfTurnstile = root.querySelector('#cf-turnstile');
+        if (!cfTurnstile || passedCloudflare) {
+            return;
+        }
+
+        console.log('✅ [精准监听] 发现 #cf-turnstile，等待内部 iframe 渲染...');
+
+        const turnstileObserver = new MutationObserver((mutations) => {
+            for (const mut of mutations) {
+                const iframe = cfTurnstile.querySelector('iframe[src*="challenges.cloudflare.com"]');
+                if (iframe) {
+                    turnstileObserver.disconnect();
+                    console.log('✅ [精准监听] 验证码 iframe 已加载，准备点击...');
+
+                    iframe.onload = () => {
+                        setTimeout(() => {
+                            try {
+                                iframe.focus();
+                                iframe.click();
+                                console.log('✅ 已点击 Cloudflare Turnstile 验证码');
+                                passedCloudflare = true;
+                                window.postMessage({ type: "deviceFingerprint" }, "*");
+                                checkCanSubmit();
+                            } catch (e) {
+                                console.log('点击 iframe 失败，尝试兜底通过:', e.message);
+                                passedCloudflare = true;
+                                window.postMessage({ type: "deviceFingerprint" }, "*");
+                                checkCanSubmit();
+                            }
+                        }, 500);
+                    };
+                    return;
+                }
+            }
+        });
+
+        turnstileObserver.observe(cfTurnstile, {
+            childList: true,
+            subtree: true
+        });
+    } catch (e) {
+        console.log('精准自动点击验证码失败:', e.message);
     }
+}
 
-});
+// ====================== 支付相关 ======================
 
-const MAX_LOGS = 50000; // 最大日志数量
+function addPaymentObserver() {
+    console.log('添加支付监听函数');
+    window.addEventListener('message', function (event) {
+        let data;
+        if (typeof event.data === 'string') {
+            try {
+                data = JSON.parse(event.data);
+            } catch (e) {
+                data = event.data;
+            }
+        } else {
+            data = event.data;
+        }
+
+        if (data.type === "deviceFingerprint") {
+            console.log('passedCloudflare');
+            passedCloudflare = true;
+        }
+        checkCanSubmit();
+    }, false);
+
+    try {
+        Promise.all([
+            getStorageData('enableFeature'),
+            getStorageData('ignoreChallenge'),
+            getStorageData('repeatCheck'),
+            getStorageData('delayTime'),
+            getStorageData('paymentMethod'),
+            getStorageData('visaInput')
+        ]).then(([enableFeature, ignoreC, repeat, delayTime, method, storedVisaInput]) => {
+            autoBuy = ignoreC || enableFeature;
+            ignoreChallenge = ignoreC;
+            repeatCheck = repeat;
+            buydelayTime = delayTime * 1000 || 0;
+            paymentMethod = method || 0;
+            visaInput = storedVisaInput || '000';
+
+            if (!autoBuy) return;
+
+            observer = new MutationObserver(function (mutationsList) {
+                for (var mutation of mutationsList) {
+                    if (mutation.type === 'childList') {
+                        var checkbox = $('input:checkbox');
+                        if (checkbox.length > 0) {
+                            let amountString = $('.SummaryItem--large .SummaryItem-value').text();
+                            const match = amountString.match(/[\d.,]+/);
+                            var amount = match ? parseFloat(match[0].replace(/,/g, '')) : 0;
+                            if (amount >= 100 && !clickCheckBox) {
+                                isInCheckout = true;
+                                if (!checkbox[0].checked) {
+                                    checkbox.trigger("click");
+                                    console.log('点击checkBox');
+                                }
+                                $('button:submit').trigger("click");
+                                clickCheckBox = true;
+                            }
+                        }
+
+                        if (mutation.addedNodes.length > 0) {
+                            mutation.addedNodes.forEach(function (node) {
+                                let node_alipaySpan = $(node).find('span.adyen-checkout__payment-method__name:contains("AliPay")');
+                                let node_paymentButton = $(node).find('span.adyen-checkout__button__text:contains("继续至 AliPay")');
+                                let node_cfturnstile = $(node).find('#cf-turnstile');
+                                let node_iframe = $(node).find("span[data-cse='encryptedSecurityCode'] iframe.js-iframe");
+                                let node_cardPayButton = $(node).find('span.adyen-checkout__button__text').filter(function () {
+                                    return $(this).text().includes('支付') || $(this).text().includes('确认预先授权');
+                                });
+                                let node_CommonLayout = document.querySelector('div.CommonLayout');
+
+                                if (node_alipaySpan.length > 0) {
+                                    alipaySpan = node_alipaySpan;
+                                    isInCheckout = true;
+                                    console.log('找到 alipaySpan 元素:', node_alipaySpan);
+                                }
+                                if (node_paymentButton.length > 0) {
+                                    paymentButton = node_paymentButton;
+                                    isInCheckout = true;
+                                    console.log('找到 paymentButton 元素:', node_paymentButton);
+                                }
+                                if (node_cfturnstile.length > 0) {
+                                    cfturnstile = node_cfturnstile;
+                                    isInCheckout = true;
+                                    console.log('找到 cfturnstile 元素:', node_cfturnstile);
+                                    autoPassCloudflare();
+                                }
+                                if (node_cardPayButton.length > 0) {
+                                    cardPayButton = node_cardPayButton.closest('button');
+                                    isInCheckout = true;
+                                    console.log('找到 cardPayButton 元素:', cardPayButton);
+                                }
+                                if (node_iframe.length > 0) {
+                                    iframe = node_iframe[0];
+                                    isInCheckout = true;
+                                    console.log('找到 node_iframe 元素:', node_cfturnstile);
+                                    iframe.addEventListener('load', fillCvvCode);
+                                }
+                                if (node_CommonLayout && !addCloseCheckOutObserver) {
+                                    console.log('找到 checkOut 元素:', node_cfturnstile);
+                                    addCloseCheckOutObserver = true;
+                                    const closeCheckOutObserver = new MutationObserver(mutations => {
+                                        mutations.forEach(mutation => {
+                                            if (mutation.type === 'childList') {
+                                                mutation.removedNodes.forEach(removedNode => {
+                                                    if (removedNode.className === 'Checkout') {
+                                                        console.log('移除checkOut，重置状态！');
+                                                        cardPayButton = null;
+                                                        passedCloudflare = false;
+                                                        clickCheckBox = !repeatCheck;
+                                                        cfturnstile = null;
+                                                        canSubmitVisa = false;
+                                                        isInCheckout = false;
+                                                        if (iframe) {
+                                                            iframe.removeEventListener('load', fillCvvCode);
+                                                        }
+                                                    }
+                                                });
+                                            }
+                                        });
+                                    });
+                                    closeCheckOutObserver.observe(node_CommonLayout, {childList: true, subtree: true});
+                                }
+                                checkCanSubmit();
+                            });
+                        }
+                    }
+                }
+            });
+            observer.observe(document.body, {
+                childList: true,
+                subtree: true
+            });
+        });
+    } catch (e) {
+        console.log(e.message);
+    }
+}
+
+function checkCanSubmit() {
+    let timeoutTriggered = false;
+    if (cfturnstile || passedCloudflare) {
+        if (alipaySpan && paymentMethod === 0) {
+            alipaySpan.trigger("click");
+            if (ignoreChallenge || passedCloudflare) {
+                if (ignoreChallenge) {
+                    if (!timeoutTriggered) {
+                        timeoutTriggered = true;
+                        setTimeout(() => {
+                            if (paymentButton) {
+                                console.log(paymentButton);
+                                console.log('点击Button提交');
+                                paymentButton.trigger("click");
+                                paymentButton = null;
+                                timeoutTriggered = false;
+                            }
+                        }, buydelayTime);
+                    }
+                } else {
+                    if (passedCloudflare && paymentButton) {
+                        console.log(paymentButton);
+                        console.log('点击Button提交');
+                        paymentButton.trigger("click");
+                        paymentButton = null;
+                        isInCheckout = false;
+                    }
+                }
+            }
+        }
+
+        if (cardPayButton && paymentMethod === 1) {
+            if ((ignoreChallenge || passedCloudflare) && canSubmitVisa) {
+                if (ignoreChallenge) {
+                    if (!timeoutTriggered) {
+                        timeoutTriggered = true;
+                        setTimeout(() => {
+                            console.log('提交信用卡支付');
+                            cardPayButton.click();
+                            timeoutTriggered = false;
+                            canSubmitVisa = false;
+                            isInCheckout = false;
+                        }, buydelayTime);
+                    }
+                } else {
+                    if (passedCloudflare) {
+                        console.log('提交信用卡支付');
+                        cardPayButton.click();
+                        canSubmitVisa = false;
+                        isInCheckout = false;
+                    }
+                }
+            }
+        }
+    }
+}
+
+function fillCvvCode() {
+    chrome.runtime.sendMessage({type: 'fillCvv', value: visaInput}).then(response => {
+        console.log(response);
+        canSubmitVisa = response.success;
+        checkCanSubmit();
+    });
+}
+
+function clickLiveButton() {
+    console.log('click Live Button');
+    setTimeout(() => {
+        const targetButton = document.querySelector('button.LiveBtn');
+        console.log(targetButton);
+        if (targetButton) {
+            targetButton.click();
+            console.log('Button clicked!');
+        } else {
+            console.log('Button not found.');
+        }
+    }, 5 * 1000);
+}
+
+// ====================== 调试工具 ======================
+
+window.__debugMatch = function() {
+    console.log('🔍 调试匹配工具');
+    console.log('1. 提取 DOM 商品:');
+    const domItems = extractItemsFromDOM();
+    console.table(domItems.map(item => ({
+        saleId: item.saleId,
+        name: item.marketName,
+        price: item.price,
+        url: item.urlName
+    })));
+    console.log(`共 ${domItems.length} 件商品`);
+    return domItems;
+};
+
+// ====================== Logger ======================
+
+const MAX_LOGS = 50000;
 
 const Logger = {
-    // 日志队列
     tobeLoggedData: [],
-    writingQueue: [], // 当前正在写入的日志
-    isWriting: false, // 写入锁
+    writingQueue: [],
+    isWriting: false,
 
-    // 添加日志
     addLog(message) {
-        console.log(message)
+        console.log(message);
         this.tobeLoggedData.push(message);
-
-        // 如果没有正在写入，触发写入操作
         if (!this.isWriting) {
             this.flushLogs();
         }
     },
 
-    // 写入日志
     async flushLogs() {
-        // 如果正在写入，直接返回，等待当前写入完成
         if (this.isWriting) return;
-
         this.isWriting = true;
 
         try {
-            // 将待写入队列转移到 writingQueue，并清空 tobeLoggedData
             this.writingQueue = this.tobeLoggedData;
             this.tobeLoggedData = [];
 
@@ -754,38 +984,25 @@ const Logger = {
                 return;
             }
 
-            // 获取现有日志
             const existingLogs = await this.getLogs();
-
-            // 合并新日志
             const newLogs = existingLogs.concat(this.writingQueue);
-
-            // 如果日志超过最大数量，截取最新的 MAX_LOGS 条
             const trimmedLogs = newLogs.slice(-MAX_LOGS);
-
-            // 写入到 chrome.storage.local
-            await chrome.storage.local.set({logs: trimmedLogs});
-
+            await chrome.storage.local.set({ logs: trimmedLogs });
             console.log("Logs saved:", trimmedLogs.length);
-
-            // 清空写入队列
             this.writingQueue = [];
         } catch (error) {
             console.error("Error saving logs:", error);
         } finally {
             this.isWriting = false;
-
-            // 检查是否有新日志追加到 tobeLoggedData，递归触发写入
             if (this.tobeLoggedData.length > 0) {
                 this.flushLogs();
             }
         }
     },
 
-    // 异步获取所有日志
     async getLogs() {
         return new Promise((resolve, reject) => {
-            chrome.storage.local.get({logs: []}, (data) => {
+            chrome.storage.local.get({ logs: [] }, (data) => {
                 if (chrome.runtime.lastError) {
                     return reject(chrome.runtime.lastError);
                 }
@@ -794,10 +1011,9 @@ const Logger = {
         });
     },
 
-    // 清空日志
     async clearLogs() {
         return new Promise((resolve, reject) => {
-            chrome.storage.local.set({logs: []}, () => {
+            chrome.storage.local.set({ logs: [] }, () => {
                 if (chrome.runtime.lastError) {
                     return reject(chrome.runtime.lastError);
                 }
@@ -807,8 +1023,70 @@ const Logger = {
         });
     },
 
-    // 估算日志占用空间（粗略计算）
     getLogSize(logs) {
         return logs.reduce((size, log) => size + new TextEncoder().encode(log).length, 0);
     }
 };
+
+// ====================== 页面初始化 ======================
+
+$(document).ready(function () {
+    console.log('页面初始化');
+    if (window.location.host === "skinport.com") {
+        updateBuyConfig();
+
+        Promise.all([
+            getStorageData('savedData'),
+            getStorageData('paintWearSavedData'),
+            getStorageData('paintIndexSavedData'),
+            getStorageData('paintFinishSavedData'),
+            getStorageData('profitRate'),
+            getStorageData('minAddCartPrice'),
+            getStorageData('profit'),
+            getStorageData('stickerIndexData'),
+            getStorageData('charmIndexData')
+        ]).then(([
+                     savedData, paintWearSavedData, paintIndexSavedData, paintFinishSavedData,
+                     profitRate, minAddCartPrice, profit, stickerIndexData, charmIndexData
+                 ]) => {
+            buyOrder = savedData;
+            paintWearOrder = paintWearSavedData;
+            paintIndexOrder = paintIndexSavedData;
+            paintFinishOrder = paintFinishSavedData;
+            profitRateData = Number(profitRate) || 1;
+            minAddCartPriceData = Number(minAddCartPrice) || 0;
+            profitData = Number(profit) || 0;
+            stickerPriceData = stickerIndexData || {};
+            charmPriceData = charmIndexData || {};
+        });
+
+        reloadCsrfAndCurrency();
+        addPaymentObserver();
+        clickLiveButton();
+
+        // 启动 DOM 监听
+        setTimeout(observeDOMForItems, 2000);
+
+        // 调用cart判断是否已登录
+        fetch(cartApi).then(response => {
+            if (!response.ok) {
+                throw new Error('Network response was not ok');
+            }
+            return response.json();
+        }).then(json => {
+            if (json.success === false) {
+                showAutoDisappearPopup('Skinport插件加载失败:尚未登陆,请登陆后刷新页面!', 10 * 1000);
+            }
+        });
+    } else if (window.location.href.indexOf('excashier.alipay.com/standard/auth.htm') !== -1) {
+        const urlParams = new URLSearchParams(window.location.search);
+        const authOrderId = urlParams.get('auth_order_id');
+        sendAlertEmail(authOrderId);
+        setTimeout(() => {
+            window.location.href = "https://skinport.com/zh/market?sort=date&order=desc";
+        }, 30 * 1000);
+    }
+});
+
+console.log('✅ content-script 加载完成');
+console.log('🔧 调试命令: window.__debugMatch()');

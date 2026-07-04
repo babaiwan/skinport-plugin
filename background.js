@@ -99,13 +99,14 @@ async function connectWebSocket() {
                                         "nsp": "/"
                                     }
                                     socket.send(msgpack.encode(csgo));
-                                    socket.send(msgpack.encode(dota2));
-                                    socket.send(msgpack.encode(rust))
+                                    // socket.send(msgpack.encode(dota2));
+                                    // socket.send(msgpack.encode(rust))
                                     break;
                                 case 'saleFeed':
                                     let dataInfo = dataArray[1]
                                     if (dataInfo.eventType === "listed") {
                                         const sales = dataInfo.sales
+
                                         sendMessageToContentScript({arr: sales, action: 'listed'});
 
                                         // 1. 从cache中取数据
