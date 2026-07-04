@@ -39,6 +39,7 @@ var stopWhileBuy = false;
 
 // ====================== 新增：页面状态管理 ======================
 
+const TARGET_MARKET_URL = 'https://skinport.com/zh/market?sort=date&order=desc';
 var isMarketPage = false;           // 是否在市场页面
 var isLiveEnabled = false;          // 实时按钮是否开启
 var isCheckingLiveStatus = false;   // 是否正在检查实时状态
@@ -46,6 +47,7 @@ var paymentStartTime = null;        // 支付开始时间
 var MAX_PAYMENT_TIME = 30000;       // 最大支付等待时间 30 秒
 var isInPaymentPage = false;        // 是否在支付页面
 var domObserver = null;             // DOM 监听器
+var isInitialized = false;          // 是否已初始化
 
 // ====================== 工具函数 ======================
 
@@ -103,7 +105,7 @@ function checkPageStatus() {
             // 30 秒后自动跳转回市场
             setTimeout(() => {
                 console.log('⏰ 支付等待超时，跳转回市场页面');
-                window.location.href = "https://skinport.com/zh/market?sort=date&order=desc";
+                window.location.href = TARGET_MARKET_URL;
             }, MAX_PAYMENT_TIME);
         }
         return;
@@ -116,26 +118,66 @@ function checkPageStatus() {
         paymentStartTime = null;
     }
 
-    // 检查是否在市场页面
-    const isMarket = currentUrl.includes('skinport.com/zh/market') ||
-        currentUrl.includes('skinport.com/market');
+    // 精确检查是否在目标市场页面
+    // 需要匹配: https://skinport.com/zh/market?sort=date&order=desc
+    const isTargetMarket = currentUrl === TARGET_MARKET_URL ||
+        currentUrl === 'https://skinport.com/zh/market?sort=date&order=desc' ||
+        (currentUrl.includes('skinport.com/zh/market') &&
+            currentUrl.includes('sort=date') &&
+            currentUrl.includes('order=desc'));
 
-    if (isMarket !== isMarketPage) {
-        isMarketPage = isMarket;
-        console.log(`📄 页面状态: ${isMarketPage ? '市场页面' : '非市场页面'}`);
+    if (isTargetMarket !== isMarketPage) {
+        isMarketPage = isTargetMarket;
+        console.log(`📄 页面状态: ${isMarketPage ? '✅ 目标市场页面' : '❌ 非目标市场页面'}`);
+        console.log(`   URL: ${currentUrl}`);
+        console.log(`   目标: ${TARGET_MARKET_URL}`);
 
         if (isMarketPage) {
-            // 进入市场页面，检查实时按钮
+            // 进入目标市场页面，检查实时按钮
+            console.log('🔍 进入目标市场页面，检查实时按钮...');
             setTimeout(checkLiveButtonStatus, 1000);
+            // 启动定时检查
+            startPeriodicCheck();
         } else {
-            // 离开市场页面，停止 DOM 监听
+            // 离开目标市场页面，停止一切
+            console.log('🛑 离开目标市场页面，停止监听');
             stopDOMObserver();
+            stopPeriodicCheck();
         }
     }
 
-    // 如果在市场页面，定期检查实时按钮状态
+    // 如果在目标市场页面，定期检查实时按钮状态
     if (isMarketPage) {
         checkLiveButtonStatus();
+    }
+}
+
+// ====================== 定时检查控制 ======================
+
+var periodicCheckInterval = null;
+
+function startPeriodicCheck() {
+    if (periodicCheckInterval) {
+        clearInterval(periodicCheckInterval);
+    }
+    console.log('🔄 启动定期检查（每 3 秒）');
+    periodicCheckInterval = setInterval(() => {
+        // 检查是否还在目标市场页面
+        if (window.location.href !== TARGET_MARKET_URL) {
+            console.log('📍 URL 已变化，重新检查页面状态');
+            checkPageStatus();
+            return;
+        }
+        // 检查实时按钮状态
+        checkLiveButtonStatus();
+    }, 3000);
+}
+
+function stopPeriodicCheck() {
+    if (periodicCheckInterval) {
+        clearInterval(periodicCheckInterval);
+        periodicCheckInterval = null;
+        console.log('🛑 停止定期检查');
     }
 }
 
@@ -146,30 +188,44 @@ function checkLiveButtonStatus() {
     isCheckingLiveStatus = true;
 
     try {
-        // 检查实时按钮是否存在且被激活
+        // 查找实时按钮
         const liveBtn = document.querySelector('button.LiveBtn');
 
         if (liveBtn) {
+            // 检查按钮是否激活（多种可能的激活状态）
             const isActive = liveBtn.classList.contains('LiveBtn--isActive') ||
                 liveBtn.getAttribute('data-active') === 'true' ||
-                liveBtn.classList.contains('isActive');
+                liveBtn.classList.contains('isActive') ||
+                liveBtn.classList.contains('active') ||
+                liveBtn.getAttribute('aria-pressed') === 'true';
 
-            if (isActive !== isLiveEnabled) {
-                isLiveEnabled = isActive;
-                console.log(`🔴 实时按钮状态: ${isLiveEnabled ? '✅ 已开启' : '❌ 已关闭'}`);
+            // 检查按钮文本
+            const btnText = liveBtn.textContent?.trim() || '';
+            const isLiveText = btnText.includes('实时') || btnText.toLowerCase().includes('live');
+
+            // 综合判断
+            const wasLiveEnabled = isLiveEnabled;
+            isLiveEnabled = isActive && isLiveText;
+
+            if (wasLiveEnabled !== isLiveEnabled) {
+                console.log(`🔴 实时按钮状态变化: ${wasLiveEnabled ? '✅ 已开启' : '❌ 已关闭'} → ${isLiveEnabled ? '✅ 已开启' : '❌ 已关闭'}`);
+                console.log(`   LiveBtn 类: ${liveBtn.className}`);
+                console.log(`   按钮文本: "${btnText}"`);
 
                 if (isLiveEnabled) {
                     // 实时已开启，启动 DOM 监听
+                    console.log('🟢 实时已开启，启动 DOM 监听');
                     startDOMObserver();
                 } else {
                     // 实时已关闭，停止 DOM 监听
+                    console.log('🔴 实时已关闭，停止 DOM 监听');
                     stopDOMObserver();
-                    showAutoDisappearPopup('⚠️ 请点击"实时"按钮开启实时监测', 5000);
                 }
             }
         } else {
-            // 没找到实时按钮，可能页面还没加载完
+            // 没找到实时按钮
             if (isLiveEnabled) {
+                console.log('⚠️ 实时按钮不存在，重置状态');
                 isLiveEnabled = false;
                 stopDOMObserver();
             }
@@ -197,26 +253,28 @@ function startDOMObserver() {
     // 立即提取一次
     setTimeout(() => {
         const items = extractItemsFromDOM();
-        previousItems = items;
-        previousSaleIds = new Set(items.map(i => i.saleId));
-        console.log(`📊 初始 DOM 提取: ${items.length} 件商品`);
+        if (items.length > 0) {
+            previousItems = items;
+            previousSaleIds = new Set(items.map(i => i.saleId));
+            console.log(`📊 初始 DOM 提取: ${items.length} 件商品`);
+        }
     }, 500);
 
     domObserver = new MutationObserver(() => {
-        // 如果不在市场页面或实时未开启，不处理
+        // 如果不在目标市场页面或实时未开启，不处理
         if (!isMarketPage || !isLiveEnabled) {
             return;
         }
 
         const items = extractItemsFromDOM();
+        if (items.length === 0) return;
+
         const currentSaleIds = new Set(items.map(i => i.saleId));
 
         // 检查是否有新的 saleId
-        let hasNew = false;
         const newItems = [];
         currentSaleIds.forEach(id => {
             if (!previousSaleIds.has(id)) {
-                hasNew = true;
                 const newItem = items.find(i => i.saleId === id);
                 if (newItem) {
                     newItems.push(newItem);
@@ -224,7 +282,7 @@ function startDOMObserver() {
             }
         });
 
-        if (hasNew && newItems.length > 0) {
+        if (newItems.length > 0) {
             const timestamp = new Date().toLocaleTimeString();
             console.log(`🔄 [${timestamp}] DOM 新增 ${newItems.length} 件商品:`);
             newItems.forEach(item => {
@@ -238,7 +296,10 @@ function startDOMObserver() {
                 newItems: newItems,
                 allItems: items
             });
+        }
 
+        // 更新缓存
+        if (items.length !== previousItems.length || newItems.length > 0) {
             previousItems = items;
             previousSaleIds = currentSaleIds;
         }
@@ -636,9 +697,9 @@ chrome.runtime.onMessage.addListener(async function (message, sender, sendRespon
                 return;
             }
 
-            // 检查是否在市场页面且实时已开启
+            // 检查是否在目标市场页面且实时已开启
             if (!isMarketPage) {
-                console.log('⚠️ 不在市场页面，忽略');
+                console.log('⚠️ 不在目标市场页面，忽略');
                 return;
             }
 
@@ -1064,22 +1125,41 @@ function fillCvvCode() {
 }
 
 function clickLiveButton() {
-    console.log('click Live Button');
+    console.log('🔄 尝试点击实时按钮...');
     setTimeout(() => {
+        // 查找实时按钮
         const targetButton = document.querySelector('button.LiveBtn');
         if (targetButton) {
-            targetButton.click();
-            console.log('Button clicked!');
+            // 检查是否已经激活
+            const isActive = targetButton.classList.contains('LiveBtn--isActive') ||
+                targetButton.classList.contains('isActive') ||
+                targetButton.classList.contains('active');
+
+            if (!isActive) {
+                targetButton.click();
+                console.log('✅ 已点击实时按钮');
+                showAutoDisappearPopup('✅ 已自动开启实时监测', 3000);
+            } else {
+                console.log('✅ 实时按钮已开启');
+                isLiveEnabled = true;
+                startDOMObserver();
+            }
         } else {
-            console.log('Button not found.');
+            console.log('❌ 未找到实时按钮，可能页面未完全加载');
         }
-    }, 5 * 1000);
+    }, 3000);
 }
 
 // ====================== 调试工具 ======================
 
 window.__debugMatch = function() {
     console.log('🔍 调试匹配工具');
+    console.log('📄 当前URL:', window.location.href);
+    console.log('📄 目标URL:', TARGET_MARKET_URL);
+    console.log('📄 是否目标市场:', isMarketPage);
+    console.log('🔴 实时开启:', isLiveEnabled);
+    console.log('');
+
     console.log('1. 提取 DOM 商品:');
     const domItems = extractItemsFromDOM();
     console.table(domItems.map(item => ({
@@ -1089,8 +1169,6 @@ window.__debugMatch = function() {
         url: item.urlName
     })));
     console.log(`共 ${domItems.length} 件商品`);
-    console.log(`📄 市场页面: ${isMarketPage}`);
-    console.log(`🔴 实时开启: ${isLiveEnabled}`);
     return domItems;
 };
 
@@ -1100,8 +1178,16 @@ window.__getStatus = function() {
         isLiveEnabled: isLiveEnabled,
         isInPaymentPage: isInPaymentPage,
         paymentStartTime: paymentStartTime,
-        isInCheckout: isInCheckout
+        isInCheckout: isInCheckout,
+        currentUrl: window.location.href,
+        targetUrl: TARGET_MARKET_URL
     };
+};
+
+window.__forceCheckLive = function() {
+    console.log('🔍 强制检查实时按钮...');
+    checkLiveButtonStatus();
+    return { isLiveEnabled: isLiveEnabled };
 };
 
 // ====================== Logger ======================
@@ -1181,10 +1267,28 @@ const Logger = {
 // ====================== 页面初始化 ======================
 
 $(document).ready(function () {
-    console.log('页面初始化');
+    console.log('🚀 content-script 初始化');
+    console.log('📍 当前URL:', window.location.href);
+    console.log('🎯 目标URL:', TARGET_MARKET_URL);
 
-    // 先检查页面状态
-    checkPageStatus();
+    // 检查是否在目标市场页面
+    const isTargetMarket = window.location.href === TARGET_MARKET_URL ||
+        (window.location.href.includes('skinport.com/zh/market') &&
+            window.location.href.includes('sort=date') &&
+            window.location.href.includes('order=desc'));
+
+    if (isTargetMarket) {
+        console.log('✅ 在目标市场页面');
+        isMarketPage = true;
+
+        // 启动定期检查
+        startPeriodicCheck();
+
+        // 延迟点击实时按钮
+        setTimeout(clickLiveButton, 2000);
+    } else {
+        console.log('ℹ️ 不在目标市场页面');
+    }
 
     if (window.location.host === "skinport.com") {
         updateBuyConfig();
@@ -1217,12 +1321,6 @@ $(document).ready(function () {
         reloadCsrfAndCurrency();
         addPaymentObserver();
 
-        // 延迟点击实时按钮
-        setTimeout(clickLiveButton, 3000);
-
-        // 定期检查页面状态（每 5 秒）
-        setInterval(checkPageStatus, 5000);
-
         // 调用cart判断是否已登录
         fetch(cartApi).then(response => {
             if (!response.ok) {
@@ -1241,11 +1339,13 @@ $(document).ready(function () {
 
         // 30 秒后跳转回市场
         setTimeout(() => {
-            window.location.href = "https://skinport.com/zh/market?sort=date&order=desc";
+            window.location.href = TARGET_MARKET_URL;
         }, MAX_PAYMENT_TIME);
     }
 });
 
 console.log('✅ content-script 加载完成');
-console.log('🔧 调试命令: window.__debugMatch()');
-console.log('📊 状态查询: window.__getStatus()');
+console.log('🔧 调试命令:');
+console.log('  window.__debugMatch()   - 匹配调试');
+console.log('  window.__getStatus()    - 查看状态');
+console.log('  window.__forceCheckLive() - 强制检查实时按钮');
