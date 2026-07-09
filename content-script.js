@@ -846,7 +846,7 @@ function updateBuyConfig() {
 }
 
 function reloadCsrfAndCurrency() {
-    fetch("https://skinport.com/api/data?v=63ff43dfd63fa0717e65&t=" + Math.floor(new Date().getTime() / 1000), {
+    fetch("https://skinport.com/api/data?v=657cfe2c677caa1e8c6f&t=" + Math.floor(new Date().getTime() / 1000), {
         method: "GET"
     }).then(response => {
         if (response.ok) {
