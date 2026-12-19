@@ -1,6 +1,8 @@
 let socket;
 importScripts('js/msgpack.min.js')
+importScripts('default-order-data.js')
 console.log('background.js loaded')
+ensureDefaultOrderData()
 
 // 连接 WebSocket 的函数
 async function connectWebSocket() {
@@ -237,50 +239,28 @@ function getStorageData(keys) {
     });
 }
 
+// 首次启动/升级时把默认求购数据合并进本地存储（已有条目保持不变）
+function ensureDefaultOrderData(callback) {
+    chrome.storage.local.get(['defaultOrderDataVersion', ...ORDER_DATA_KEYS], (result) => {
+        if ((result.defaultOrderDataVersion || 0) >= DEFAULT_ORDER_DATA_VERSION) {
+            if (callback) callback();
+            return;
+        }
+        const updates = mergeDefaultOrderData(result);
+        updates.defaultOrderDataVersion = DEFAULT_ORDER_DATA_VERSION;
+        chrome.storage.local.set(updates, () => {
+            if (callback) callback();
+        });
+    });
+}
+
 // background.js
 function checkActiveTabAndSocket() {
     console.log('check websocket status')
     sendMessageToContentScript({data: `Websocket 定时校验`, action: 'info'});
-    Promise.all([
-        getStorageData('activationCode'),
-        getStorageData('connectedWebSocket')
-    ]).then(([activationCode, connectedWebSocket]) => {
-        if (activationCode) {
-            const params = new URLSearchParams({
-                authCode: activationCode,
-                loginId: chrome.runtime.id
-            }).toString();
-            const apiUrl = 'https://www.hangknife.com/api/base/verifyAuthCode';
-            fetch(`${apiUrl}?${params}`).then(response => {
-                if (!response.ok) {
-                    throw new Error('Network response was not ok');
-                }
-                return response.json(); // 返回一个Promise
-            }).then(json => {
-                if (json.flag == 'T') {
-                    // 校验websocket状态
-                    sendMessageToContentScript({data: `当前授权码有效`, action: 'info'});
-                    if (socket == null || socket.readyState !== WebSocket.OPEN || connectedWebSocket == false) {
-                        connectWebSocket(); // 调用你的 WebSocket 连接函数
-                    }
-                    chrome.storage.local.set({isActivated: true})
-                } else {
-                    sendMessageToContentScript({data: `[${getFormattedCurrentTime()}]: 授权码无效`, action: 'info'});
-                    overlay.style.display = 'flex';
-                    content.style.display = 'none';
-                    chrome.storage.local.set({isActivated: false})
-                }
-            }).catch(e => {
-                sendMessageToContentScript({data: `[${getFormattedCurrentTime()}]: 校验失败`, action: 'info'});
-                overlay.style.display = 'flex';
-                content.style.display = 'none';
-                chrome.storage.local.set({isActivated: false})
-            })
-        } else {
-            sendMessageToContentScript({data: `[${getFormattedCurrentTime()}]: 授权码无效`, action: 'info'});
-            overlay.style.display = 'flex';
-            content.style.display = 'none';
-            chrome.storage.local.set({isActivated: false})
+    getStorageData('connectedWebSocket').then((connectedWebSocket) => {
+        if (socket == null || socket.readyState !== WebSocket.OPEN || connectedWebSocket == false) {
+            connectWebSocket(); // 调用你的 WebSocket 连接函数
         }
     })
 }
@@ -358,36 +338,6 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
                 }
             });
             return true;  // 表示我们需要异步响应)
-        case 'activeAuthCode':
-            let activationCode = message.activationCode
-
-            const params = new URLSearchParams({
-                authCode: activationCode,
-                loginId: chrome.runtime.id
-            }).toString();
-
-            const apiUrl = 'https://www.hangknife.com/api/base/activeAuthCode';
-            fetch(`${apiUrl}?${params}`).then(response => {
-                if (!response.ok) {
-                    throw new Error('Network response was not ok');
-                }
-                return response.json(); // 返回一个Promise
-            }).then(json => {
-                if (json.flag == 'T') {
-                    sendResponse({success: true});
-                    connectWebSocket();
-                    chrome.tabs.query({}, (tabs) => {
-                        const targetUrl = 'https://skinport.com/zh/market?sort=date&order=desc';  // 设置重定向的目标 URL
-                        chrome.tabs.update(tabs[0].id, {url: targetUrl})
-                    });
-                } else {
-                    sendResponse({success: false, message: json.data});
-                }
-            }).catch(error => {
-                sendResponse({success: false});
-            });
-
-            return true;
         case 'checkActiveTabAndSocket':
             checkActiveTabAndSocket(message.data)
             break;

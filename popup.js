@@ -2,11 +2,6 @@ document.addEventListener('DOMContentLoaded', () => {
     const settingsTable = document.getElementById('settingsTable').getElementsByTagName('tbody')[0];
     const pageContainer = document.getElementById("pageContainer");
 
-    const overlay = document.getElementById('overlay');
-    const content = document.getElementById('content');
-    const activateBtn = document.getElementById('activateBtn');
-    const activationCodeInput = document.getElementById('activationCode');
-
     const enableFeatureCheckbox = document.getElementById('enableFeature');
     const ignoreChallengeCheckbox = document.getElementById('ignoreChallenge');
     const delayTimeInput = document.getElementById('delayTime');
@@ -14,65 +9,6 @@ document.addEventListener('DOMContentLoaded', () => {
     let currentPage = 1;
     const pageSize = 3;
     const maxPageButtons = 5;
-
-    // 检查插件是否已激活 授权码是否已过期
-    chrome.storage.local.get('isActivated', function (result) {
-        // 校验授权码是否有效
-        chrome.storage.local.get('activationCode', (result) => {
-            let activationCode = result.activationCode || '';
-            if (activationCode !== '') {
-                const params = new URLSearchParams({
-                    authCode: activationCode,
-                    loginId: chrome.runtime.id
-                }).toString();
-
-                const apiUrl = 'https://www.hangknife.com/api/base/activeAuthCode';
-                fetch(`${apiUrl}?${params}`).then(response => {
-                    if (!response.ok) {
-                        throw new Error('Network response was not ok');
-                    }
-                    return response.json(); // 返回一个Promise
-                }).then(json => {
-                    if (json.flag == 'T') {
-                        overlay.style.display = 'none';
-                        content.style.display = 'block';
-                        chrome.storage.local.set({isActivated: true})
-                    } else {
-                        overlay.style.display = 'flex';
-                        content.style.display = 'none';
-                        chrome.storage.local.set({isActivated: false})
-                    }
-                })
-            } else {
-                // 未激活，显示蒙版
-                chrome.storage.local.set({isActivated: false})
-                overlay.style.display = 'flex';
-                content.style.display = 'none';
-            }
-        });
-    });
-
-    // 激活按钮点击事件
-    activateBtn.addEventListener('click', function () {
-        const activationCode = activationCodeInput.value;
-        chrome.storage.local.set({activationCode: activationCode});
-
-        chrome.runtime.sendMessage({
-            type: 'activeAuthCode',
-            activationCode: activationCode
-        }, (response) => {
-            if (response.success) {
-                chrome.storage.local.set({isActivated: true}, function () {
-                    loadOrderData()
-                    overlay.style.display = 'none';
-                    content.style.display = 'block';
-                    alert("激活成功！");
-                });
-            } else {
-                alert("激活失败！" + response.message);
-            }
-        });
-    });
 
     chrome.runtime.onMessage.addListener((message) => {
         if (message.action === 'websocket') {
@@ -90,16 +26,9 @@ document.addEventListener('DOMContentLoaded', () => {
     });
 
     // 初始化加载页面
-    Promise.all([
-        getStorageData('savedData'),            // { name1: price1 , name2:...}
-        getStorageData('paintWearSavedData'),   // { name1:{minPaintWear:0,maxPaintWear:0.03,price:11}, name2:... }
-        getStorageData('paintIndexSavedData'),   // { name1:{paintIndexArr:[879,888],price:25} }
-        getStorageData('paintFinishSavedData')
-    ]).then(([savedData, paintWearSavedData, paintIndexSavedData, paintFinishSavedData]) => {
-        if (savedData && paintWearSavedData && paintIndexSavedData && paintFinishSavedData) {
-            displayPage(savedData || {}, paintWearSavedData || {}, paintIndexSavedData || {}, paintFinishSavedData || {}, currentPage);
-            addPaginationControls(savedData || {}, paintWearSavedData || {}, paintIndexSavedData || {}, paintFinishSavedData || {});
-        }
+    getOrderData().then(({savedData, paintWearSavedData, paintIndexSavedData, paintFinishSavedData}) => {
+        displayPage(savedData, paintWearSavedData, paintIndexSavedData, paintFinishSavedData, currentPage);
+        addPaginationControls(savedData, paintWearSavedData, paintIndexSavedData, paintFinishSavedData);
     })
 
     chrome.storage.local.get('connectedWebSocket', (result) => {
@@ -107,11 +36,6 @@ document.addEventListener('DOMContentLoaded', () => {
         const websocketText = connectedWebSocket ? '已连接' : '未连接';
         const webSocketStatusElement = document.getElementById('webSocketStatus');
         webSocketStatusElement.textContent = `WebSocket 状态: ${websocketText}`;
-    });
-
-    chrome.storage.local.get('email', (data) => {
-        const emailInput = document.getElementById('emailInput');
-        emailInput.value = data.email || '';
     });
 
     chrome.storage.local.get('profitRate', (result) => {
@@ -383,11 +307,6 @@ document.addEventListener('DOMContentLoaded', () => {
     });
 
 
-    document.getElementById('emailInput').addEventListener('input', (event) => {
-        const email = event.target.value;
-        chrome.storage.local.set({email: email});
-    });
-
     document.getElementById('VisaInput').addEventListener('change', (event) => {
         const visaInput = event.target.value;
         chrome.storage.local.set({visaInput: visaInput});
@@ -452,10 +371,6 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     });
 
-    document.getElementById('reloadOrder').addEventListener('click', () => {
-        loadOrderData()
-    })
-
     document.getElementById('exportOrderData').addEventListener('click', () => {
         exportAlertData()
     })
@@ -469,12 +384,7 @@ document.addEventListener('DOMContentLoaded', () => {
     document.getElementById('searchButton').addEventListener('click', () => {
         const searchTerm = document.getElementById('searchInput').value.trim().toLowerCase(); // 获取用户输入的搜索关键词
 
-        Promise.all([
-            getStorageData('savedData'),            // { name1: price1 , name2:...}
-            getStorageData('paintWearSavedData'),   // { name1:{minPaintWear:0,maxPaintWear:0.03,price:11}, name2:... }
-            getStorageData('paintIndexSavedData'),   // { name1:{paintIndexArr:[879,888],price:25} }
-            getStorageData('paintFinishSavedData')
-        ]).then(([savedData, paintWearSavedData, paintIndexSavedData, paintFinishSavedData]) => {
+        getOrderData().then(({savedData, paintWearSavedData, paintIndexSavedData, paintFinishSavedData}) => {
             // 确保我们获取到了两个数据
             if (searchTerm) {
                 const filteredData = Object.entries(savedData).filter(([key, value]) => {
@@ -569,49 +479,6 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     });
 
-    async function loadOrderData() {
-        // 获取select的值
-        const staffGame = document.getElementById('staffGame').value;
-        let url = 'https://www.hangknife.com/api/base/orderPrice/v2'
-        if (staffGame !== 'all'){
-            url += '?staffGame='+staffGame;
-        }
-
-        fetch(url).then(function (response) {
-            return response.json();
-        }).then(function (res) {
-            if (res.flag == 'T') {
-                let nameData = res.data.nameData || {}
-                let orderData = res.data.orderData || {}
-                let stickerData = res.data.stickerData || {}
-                let charmData = res.data.charmData || {}
-                let paintWearSavedData = res.data.paintWearSavedData || {}
-                let paintIndexSavedData = res.data.paintIndexSavedData || {}
-                let paintFinishSavedData = res.data.paintFinishSavedData || {}
-
-                chrome.storage.local.set({
-                    savedData: orderData,
-                    cnNameDic: nameData,
-                    paintWearSavedData: paintWearSavedData,
-                    paintIndexSavedData: paintIndexSavedData,
-                    paintFinishSavedData: paintFinishSavedData,
-                    stickerIndexData: stickerData,
-                    charmIndexData: charmData
-                });
-
-                displayPage(orderData, paintWearSavedData, paintIndexSavedData, paintFinishSavedData, currentPage);
-                addPaginationControls(orderData, {}, {}, {});
-
-                chrome.tabs.query({}, (tabs) => {
-                    const targetUrl = 'https://skinport.com/zh/market?sort=date&order=desc';  // 设置重定向的目标 URL
-                    chrome.tabs.update(tabs[0].id, {url: targetUrl})
-                });
-            } else {
-                showAutoDisappearPopup("加载求购数据失败!", 3 * 1000)
-            }
-        });
-    }
-
     function displayMessages(cachedMessages) {
         const messageContainer = document.getElementById('messageContainer');
         cachedMessages.forEach((message) => {
@@ -688,16 +555,37 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     }
 
-    function exportAlertData() {
-        Promise.all([
-            getStorageData('savedData'),            // { name1: price1 , name2:...}
-            getStorageData('cnNameDic'),
-            getStorageData('paintWearSavedData'),   // { name1:{minPaintWear:0,maxPaintWear:0.03,price:11}, name2:... }
-            getStorageData('paintIndexSavedData'),   // { name1:{paintIndexArr:[879,888],price:25} }
+    function getOrderData() {
+        return Promise.all([
+            getStorageData('savedData'),
+            getStorageData('paintWearSavedData'),
+            getStorageData('paintIndexSavedData'),
             getStorageData('paintFinishSavedData'),
             getStorageData('stickerIndexData'),
-            getStorageData('charmIndexData')
-        ]).then(([savedData, cnNameDic, paintWearSavedData, paintIndexSavedData, paintFinishSavedData, stickerIndexData, charmIndexData]) => {
+            getStorageData('charmIndexData'),
+            getStorageData('cnNameDic')
+        ]).then(([
+                     savedData, paintWearSavedData, paintIndexSavedData, paintFinishSavedData,
+                     stickerIndexData, charmIndexData, cnNameDic
+                 ]) => {
+            const defaults = globalThis.DEFAULT_ORDER_DATA;
+            return {
+                savedData: savedData || defaults.savedData,
+                paintWearSavedData: paintWearSavedData || defaults.paintWearSavedData,
+                paintIndexSavedData: paintIndexSavedData || defaults.paintIndexSavedData,
+                paintFinishSavedData: paintFinishSavedData || defaults.paintFinishSavedData,
+                stickerIndexData: stickerIndexData || defaults.stickerIndexData,
+                charmIndexData: charmIndexData || defaults.charmIndexData,
+                cnNameDic: cnNameDic || defaults.cnNameDic
+            };
+        });
+    }
+
+    function exportAlertData() {
+        getOrderData().then(({
+                                 savedData, cnNameDic, paintWearSavedData, paintIndexSavedData,
+                                 paintFinishSavedData, stickerIndexData, charmIndexData
+                             }) => {
             // 确保我们获取到了两个数据
             if (savedData || cnNameDic || paintWearSavedData || paintIndexSavedData || stickerIndexData) {
                 const generalRules = savedData || {};  // 默认空对象以防数据为空
@@ -1018,30 +906,4 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
 
-    function showAutoDisappearPopup(message, duration = 3000) {
-        // 创建弹窗元素
-        const popup = document.createElement('div');
-        popup.style.position = 'fixed';
-        popup.style.top = '20px';
-        popup.style.left = '20px';
-        popup.style.padding = '10px 20px';
-        popup.style.backgroundColor = '#333';
-        popup.style.color = '#fff';
-        popup.style.borderRadius = '5px';
-        popup.style.fontSize = '16px';
-        popup.style.zIndex = '9999';
-        popup.innerText = message;
-
-        // 将弹窗添加到页面中
-        document.body.appendChild(popup);
-
-        // 在指定的时间后移除弹窗
-        setTimeout(() => {
-            popup.style.transition = 'opacity 0.5s ease-out'; // 淡出效果
-            popup.style.opacity = '0'; // 设置为透明
-            setTimeout(() => {
-                document.body.removeChild(popup); // 从DOM中移除
-            }, 500); // 等待过渡动画完成
-        }, duration); // 默认 3秒后消失，可以传递自定义的消失时间
-    }
 });

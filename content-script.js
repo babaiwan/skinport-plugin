@@ -99,12 +99,6 @@ function checkPageStatus() {
             isInPaymentPage = true;
             paymentStartTime = Date.now();
 
-            const urlParams = new URLSearchParams(window.location.search);
-            const authOrderId = urlParams.get('auth_order_id');
-            if (authOrderId) {
-                sendAlertEmail(authOrderId);
-            }
-
             setTimeout(() => {
                 console.log('⏰ 支付等待超时，跳转回市场页面');
                 window.location.href = TARGET_MARKET_URL;
@@ -798,10 +792,6 @@ chrome.runtime.onMessage.addListener(async function (message, sender, sendRespon
             minAddCartPriceData = Number(message.value) || 0;
             break;
 
-        case "sendAlertEmail":
-            sendAlertEmail(message.data);
-            break;
-
         case "updateBuyConfig":
             updateBuyConfig();
             break;
@@ -860,23 +850,6 @@ function reloadCsrfAndCurrency() {
         chrome.runtime.sendMessage({ type: "checkActiveTabAndSocket", data: data.currency });
     }).catch(error => {
         console.log('Error:' + error);
-    });
-}
-
-function sendAlertEmail(authOrderId) {
-    chrome.storage.local.get('email', (data) => {
-        if (data.email) {
-            fetch('https://www.hangknife.com/api/base/sendPaymentEmail', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                    receiverEmail: data.email,
-                    authOrderId: authOrderId
-                })
-            }).then(response => response.json())
-                .then(data => console.log(data))
-                .catch(error => console.error('Error:', error));
-        }
     });
 }
 
@@ -1378,15 +1351,15 @@ $(document).ready(function () {
                      savedData, paintWearSavedData, paintIndexSavedData, paintFinishSavedData,
                      profitRate, minAddCartPrice, profit, stickerIndexData, charmIndexData
                  ]) => {
-            buyOrder = savedData;
-            paintWearOrder = paintWearSavedData;
-            paintIndexOrder = paintIndexSavedData;
-            paintFinishOrder = paintFinishSavedData;
+            buyOrder = savedData || globalThis.DEFAULT_ORDER_DATA.savedData;
+            paintWearOrder = paintWearSavedData || globalThis.DEFAULT_ORDER_DATA.paintWearSavedData;
+            paintIndexOrder = paintIndexSavedData || globalThis.DEFAULT_ORDER_DATA.paintIndexSavedData;
+            paintFinishOrder = paintFinishSavedData || globalThis.DEFAULT_ORDER_DATA.paintFinishSavedData;
             profitRateData = Number(profitRate) || 1;
             minAddCartPriceData = Number(minAddCartPrice) || 0;
             profitData = Number(profit) || 0;
-            stickerPriceData = stickerIndexData || {};
-            charmPriceData = charmIndexData || {};
+            stickerPriceData = stickerIndexData || globalThis.DEFAULT_ORDER_DATA.stickerIndexData;
+            charmPriceData = charmIndexData || globalThis.DEFAULT_ORDER_DATA.charmIndexData;
         });
 
         reloadCsrfAndCurrency();
@@ -1404,10 +1377,6 @@ $(document).ready(function () {
             }
         });
     } else if (window.location.href.indexOf('excashier.alipay.com/standard/auth.htm') !== -1) {
-        const urlParams = new URLSearchParams(window.location.search);
-        const authOrderId = urlParams.get('auth_order_id');
-        sendAlertEmail(authOrderId);
-
         // 30 秒后跳转回市场
         setTimeout(() => {
             window.location.href = TARGET_MARKET_URL;
